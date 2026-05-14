@@ -1,0 +1,2513 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenGenerativeUI 项目深度解析 — Generative UI 工作原理</title>
+<style>
+  /* ============================================================
+     Claude Design System - Canonical Token Block
+     DO NOT edit tokens directly.
+     ============================================================ */
+
+  :root {
+    /* -- Core palette -- */
+    --ivory:    #FAF9F5;   /* Page background */
+    --slate:    #141413;   /* Primary text */
+    --clay:     #D97757;   /* Accent: links, primary CTAs, active nav */
+    --clay-d:   #B85C3E;   /* Darker accent: hover on clay backgrounds */
+    --oat:      #E3DACC;   /* Secondary surface: callouts, info panels */
+    --olive:    #788C5D;   /* Success / safe / positive status */
+    --rust:     #B04A3F;   /* Danger / error / high-risk status */
+
+    /* -- Gray scale -- */
+    --gray-50:  #F7F6F1;   /* Subtlest surface */
+    --gray-100: #F0EEE6;   /* Subtle surface: code bg, hover */
+    --gray-200: #E6E3D9;   /* Subtle divider */
+    --gray-300: #D1CFC5;   /* Border */
+    --gray-500: #87867F;   /* Muted text, metadata */
+    --gray-700: #3D3D3A;   /* Body text on white cards */
+    --gray-800: #2A2927;   /* Strong body text */
+    --white:    #FFFFFF;   /* Card surface */
+
+    /* -- Font stacks -- */
+    --serif: ui-serif, Georgia, 'Times New Roman', serif;
+    --sans:  system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --mono:  ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+    /* -- Spacing (8-step) -- */
+    --sp-4:   4px;
+    --sp-8:   8px;
+    --sp-12:  12px;
+    --sp-16:  16px;
+    --sp-24:  24px;
+    --sp-32:  32px;
+    --sp-48:  48px;
+    --sp-64:  64px;
+
+    /* -- Radius (5-step) -- */
+    --radius-xs:   4px;    /* Inline code, badges, checkboxes */
+    --radius-sm:   8px;    /* Buttons, inputs, code blocks, rows */
+    --radius-md:   12px;   /* Cards, panels, sections */
+    --radius-lg:   20px;   /* Large containers */
+    --radius-pill: 999px;  /* Progress bars, avatars, toggle tracks */
+
+    /* -- Border -- */
+    --border: 1.5px solid var(--gray-300);
+
+    /* -- Shadows -- */
+    --shadow-sm: 0 1px 2px  rgba(20,20,19,0.06);
+    --shadow-md: 0 4px 10px rgba(20,20,19,0.08);
+    --shadow-lg: 0 12px 28px rgba(20,20,19,0.12);
+
+    /* -- Semantic aliases -- */
+    --radius-panel: var(--radius-md);
+    --radius-row:   var(--radius-sm);
+  }
+
+  /* -- Reset -- */
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 56px 24px 96px;
+    background: var(--ivory);
+    color: var(--slate);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* -- Layout containers -- */
+  .page {
+    max-width: 980px;
+    margin: 0 auto;
+  }
+
+  .page-wide {
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  /* -- Typography -- */
+  h1, .h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 40px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 8px;
+  }
+
+  h2, .h2 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 26px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin: 0 0 8px;
+  }
+
+  h3, .h3 {
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 17px;
+    line-height: 1.3;
+    margin: 0 0 4px;
+  }
+
+  p { margin: 0 0 16px; }
+
+  a {
+    color: var(--clay);
+    text-decoration: none;
+  }
+  a:hover { text-decoration: underline; }
+
+  /* -- Section spacing -- */
+  section { margin-bottom: var(--sp-64); }
+
+  hr.rule {
+    border: none;
+    border-top: 1px solid var(--gray-300);
+    margin: 0 0 var(--sp-32);
+  }
+
+  /* -- Utility -- */
+  .muted { color: var(--gray-500); }
+  .mono  { font-family: var(--mono); }
+
+  /* -- Buttons -- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    border-radius: var(--radius-sm);
+    font: 14px var(--sans);
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s;
+    text-decoration: none;
+    border: none;
+  }
+  .btn-primary { background: var(--clay); color: var(--white); }
+  .btn-primary:hover { background: var(--clay-d); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--slate);
+    border: var(--border);
+  }
+  .btn-secondary:hover { background: var(--gray-100); }
+  .btn-ghost { background: transparent; color: var(--clay); }
+  .btn-ghost:hover { background: var(--gray-100); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* -- Cards -- */
+  .card {
+    background: var(--white);
+    border-radius: var(--radius-panel);
+    padding: var(--sp-24);
+    margin-bottom: var(--sp-16);
+  }
+  .card-outlined { border: var(--border); }
+  .card-elevated { box-shadow: var(--shadow-md); }
+  .card-accent  { border-left: 4px solid var(--clay); }
+  .card-inset   { background: var(--gray-100); }
+
+  /* -- Badges -- */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+  }
+  .badge-default { background: var(--gray-100); color: var(--gray-700); }
+  .badge-olive   { background: rgba(120,140,93,0.12); color: var(--olive); }
+  .badge-clay    { background: rgba(217,119,87,0.12); color: var(--clay); }
+  .badge-rust    { background: rgba(176,74,63,0.12); color: var(--rust); }
+  .badge-info    { background: rgba(120,140,93,0.10); color: var(--olive); }
+
+  /* -- Code -- */
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    background: var(--gray-100);
+    padding: 1px 5px;
+    border-radius: var(--radius-xs);
+  }
+
+  pre {
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.5;
+    background: var(--gray-100);
+    border: var(--border);
+    border-radius: var(--radius-sm);
+    padding: var(--sp-16);
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0 0 var(--sp-16);
+  }
+
+  /* -- Tables -- */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--gray-500);
+    text-align: left;
+    padding: var(--sp-8) var(--sp-12);
+    border-bottom: 1px solid var(--gray-300);
+  }
+  td {
+    padding: var(--sp-12);
+    border-bottom: 1px solid var(--gray-100);
+    color: var(--slate);
+  }
+  tr:hover td { background: var(--gray-50); }
+
+  /* -- Details / Accordion -- */
+  details {
+    margin-bottom: var(--sp-8);
+  }
+  summary {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: var(--sp-8) 0;
+    list-style: none;
+    color: var(--slate);
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: '\25B8';
+    display: inline-block;
+    margin-right: var(--sp-8);
+    font-size: 10px;
+    transition: transform 0.15s;
+    color: var(--gray-500);
+  }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details .details-content {
+    padding: var(--sp-8) 0 var(--sp-16) var(--sp-24);
+    border-left: 1px solid var(--gray-200);
+    margin-left: 4px;
+  }
+
+  /* -- Risk dots -- */
+  .dot-safe  { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--olive); }
+  .dot-med   { display:inline-block; width:7px; height:7px; border-radius:50%; background:#CB953B; }
+  .dot-high  { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--rust); }
+
+  /* -- Layout helpers -- */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-24); }
+  .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--sp-20); }
+  .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:var(--sp-16); }
+  .main-aside { display:grid; grid-template-columns:1fr 300px; gap:var(--sp-48); align-items:start; }
+
+  .flex-row { display:flex; align-items:center; gap:var(--sp-12); }
+  .flex-between { display:flex; align-items:center; justify-content:space-between; }
+  .flex-wrap { display:flex; flex-wrap:wrap; gap:var(--sp-8); }
+
+  /* =============================================
+     Custom styles for this lecture document
+     All colors use var(--*) tokens
+     ============================================= */
+
+  /* -- Sidebar navigation -- */
+  .sidebar-nav {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .sidebar-nav li {
+    margin-bottom: var(--sp-4);
+  }
+  .sidebar-nav a {
+    display: block;
+    padding: var(--sp-4) var(--sp-8);
+    border-radius: var(--radius-xs);
+    font-size: 13px;
+    color: var(--gray-700);
+    text-decoration: none;
+    transition: background 0.15s;
+  }
+  .sidebar-nav a:hover,
+  .sidebar-nav a.active {
+    background: var(--gray-100);
+    color: var(--clay);
+  }
+  .sidebar-nav .nav-section {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--gray-500);
+    padding: var(--sp-12) var(--sp-8) var(--sp-4);
+  }
+
+  /* -- Glossary items -- */
+  .glossary-term {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--slate);
+    margin-bottom: 2px;
+  }
+  .glossary-def {
+    font-size: 12px;
+    color: var(--gray-500);
+    margin-bottom: var(--sp-8);
+    line-height: 1.45;
+  }
+
+  /* -- Step indicator -- */
+  .step-list {
+    list-style: none;
+    padding: 0;
+    counter-reset: step;
+  }
+  .step-item {
+    counter-increment: step;
+    display: flex;
+    gap: var(--sp-16);
+    padding: var(--sp-16) 0;
+    border-bottom: 1px solid var(--gray-100);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .step-item:hover { background: var(--gray-50); }
+  .step-item:last-child { border-bottom: none; }
+  .step-num {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--gray-100);
+    color: var(--gray-700);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .step-item.active .step-num {
+    background: var(--clay);
+    color: var(--white);
+  }
+  .step-body { flex: 1; }
+  .step-title { font-weight: 600; margin-bottom: var(--sp-4); }
+  .step-detail {
+    display: none;
+    margin-top: var(--sp-8);
+    padding: var(--sp-12);
+    background: var(--gray-50);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    color: var(--gray-700);
+  }
+  .step-item.active .step-detail { display: block; }
+
+  /* -- Pattern card -- */
+  .pattern-card {
+    background: var(--white);
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    padding: var(--sp-24);
+    margin-bottom: var(--sp-16);
+    transition: box-shadow 0.15s;
+  }
+  .pattern-card:hover { box-shadow: var(--shadow-md); }
+  .pattern-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--gray-100);
+    color: var(--gray-700);
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: var(--sp-8);
+  }
+
+  /* -- Tabs -- */
+  .tab-bar {
+    display: flex;
+    gap: 0;
+    border-bottom: var(--border);
+    margin-bottom: var(--sp-16);
+  }
+  .tab-btn {
+    padding: var(--sp-8) var(--sp-16);
+    font-size: 13px;
+    font-family: var(--sans);
+    font-weight: 500;
+    border: none;
+    background: transparent;
+    color: var(--gray-500);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+    margin-bottom: -1.5px;
+  }
+  .tab-btn:hover { color: var(--slate); }
+  .tab-btn.active {
+    color: var(--clay);
+    border-bottom-color: var(--clay);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* -- SVG diagram containers -- */
+  .diagram-container {
+    background: var(--white);
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    padding: var(--sp-24);
+    margin-bottom: var(--sp-16);
+    overflow-x: auto;
+  }
+  .diagram-container svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* -- Info callout -- */
+  .callout {
+    background: var(--oat);
+    border-radius: var(--radius-sm);
+    padding: var(--sp-16);
+    margin-bottom: var(--sp-16);
+    font-size: 14px;
+  }
+  .callout-title {
+    font-weight: 600;
+    margin-bottom: var(--sp-4);
+    color: var(--slate);
+  }
+
+  /* -- Flow connector lines in text -- */
+  .flow-arrow {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-4);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--gray-500);
+  }
+
+  /* -- Highlight text -- */
+  .hl { color: var(--clay); font-weight: 500; }
+
+  /* -- Definition list for FAQ -- */
+  dl.faq dt {
+    font-weight: 600;
+    margin-bottom: var(--sp-4);
+    color: var(--slate);
+  }
+  dl.faq dd {
+    margin: 0 0 var(--sp-16) var(--sp-16);
+    color: var(--gray-700);
+    font-size: 14px;
+  }
+
+  /* -- File path display -- */
+  .file-path {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--gray-100);
+    padding: var(--sp-4) var(--sp-8);
+    border-radius: var(--radius-xs);
+    color: var(--gray-700);
+    display: inline-block;
+    margin-bottom: var(--sp-4);
+  }
+
+  /* -- Interactive demo box -- */
+  .interactive-demo {
+    background: var(--white);
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    padding: var(--sp-24);
+    margin-bottom: var(--sp-16);
+  }
+
+  /* -- Theme toggle switch (CSS-only) -- */
+  .toggle-track {
+    width: 44px;
+    height: 24px;
+    border-radius: var(--radius-pill);
+    background: var(--gray-300);
+    position: relative;
+    transition: background 0.15s;
+  }
+  .toggle-knob {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--white);
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    transition: left 0.15s;
+    box-shadow: var(--shadow-sm);
+  }
+  .toggle-track.on { background: var(--olive); }
+  .toggle-track.on .toggle-knob { left: 23px; }
+
+  /* -- Keyword chips -- */
+  .chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--gray-100);
+    color: var(--gray-700);
+  }
+
+  /* -- Animated connector pulse -- */
+  @keyframes flowPulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+  .flow-pulse {
+    animation: flowPulse 2s ease-in-out infinite;
+  }
+
+  @media (max-width: 960px) {
+    .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; }
+    .main-aside { grid-template-columns: 1fr; }
+    .sidebar-nav { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+    .sidebar-nav li { margin-bottom: 0; }
+    .sidebar-nav .nav-section { display: none; }
+  }
+  @media (max-width: 720px) {
+    body { padding: 24px 16px 64px; }
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    h1, .h1 { font-size: 32px; }
+    h2, .h2 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wide">
+  <!-- ============================================================
+       HEADER
+       ============================================================ -->
+  <header style="grid-column:1/-1; margin-bottom: var(--sp-48);">
+    <div class="flex-row" style="gap: var(--sp-8); margin-bottom: var(--sp-8);">
+      <span class="badge badge-clay">Deep Dive</span>
+      <span class="badge badge-default">CopilotKit + LangGraph</span>
+      <span class="badge badge-info">Generative UI</span>
+    </div>
+    <h1>OpenGenerativeUI 项目深度解析</h1>
+    <p class="muted" style="font-size:14px; margin:0; max-width:680px;">
+      从零开始理解 Generative UI（生成式用户界面）的完整工作原理 ——
+      AI 如何不只回答问题，而是直接生成可交互的网页组件。
+    </p>
+  </header>
+
+  <!-- ============================================================
+       MAIN + SIDEBAR LAYOUT
+       ============================================================ -->
+  <div class="main-aside">
+    <main>
+      <!-- ==========================================================
+           SECTION 0 — 系统全景总览图
+           ========================================================== -->
+      <section data-od-id="system-overview" style="margin-bottom: var(--sp-48);">
+        <div class="diagram-container" style="padding: var(--sp-16);">
+          <svg viewBox="0 0 840 230" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+            <style>
+              .ov-box { fill: #FFFFFF; stroke-width: 1.5; }
+              .ov-title { font: 600 14px system-ui,sans-serif; fill: #141413; }
+              .ov-sub { font: 11px system-ui,sans-serif; fill: #87867F; }
+              .ov-step { font: 600 10px system-ui,sans-serif; fill: #FFFFFF; }
+              .ov-step-bg { fill: #D97757; }
+              .ov-arrow { stroke: #D97757; stroke-width: 2; fill: none; marker-end: url(#ov-arr); }
+              .ov-arr-dash { stroke: #87867F; stroke-width: 1; fill: none; stroke-dasharray: 5 3; }
+            </style>
+            <defs>
+              <marker id="ov-arr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#D97757"/>
+              </marker>
+            </defs>
+
+            <!-- User -->
+            <rect x="10" y="35" width="135" height="75" rx="10" class="ov-box" stroke="#D1CFC5"/>
+            <text x="77" y="62" text-anchor="middle" class="ov-title">浏览器</text>
+            <text x="77" y="82" text-anchor="middle" class="ov-sub">聊天界面</text>
+            <text x="77" y="98" text-anchor="middle" class="ov-sub">CopilotChat</text>
+            <path d="M145,72 L180,72" class="ov-arrow"/>
+
+            <!-- API Route -->
+            <rect x="182" y="35" width="135" height="75" rx="10" class="ov-box" stroke="#D1CFC5"/>
+            <text x="249" y="62" text-anchor="middle" class="ov-title">API 路由</text>
+            <text x="249" y="82" text-anchor="middle" class="ov-sub">/api/copilotkit</text>
+            <text x="249" y="98" text-anchor="middle" class="ov-sub">CopilotRuntime</text>
+            <path d="M317,72 L352,72" class="ov-arrow"/>
+
+            <!-- Agent -->
+            <rect x="354" y="35" width="135" height="75" rx="10" class="ov-box" stroke="#D97757"/>
+            <text x="421" y="62" text-anchor="middle" class="ov-title" fill="#993C1D">AI Agent</text>
+            <text x="421" y="82" text-anchor="middle" class="ov-sub">LangGraph + LLM</text>
+            <text x="421" y="98" text-anchor="middle" class="ov-sub">Python 后端</text>
+            <path d="M489,72 L524,72" class="ov-arrow"/>
+
+            <!-- Generator -->
+            <rect x="526" y="35" width="135" height="75" rx="10" class="ov-box" stroke="#D97757"/>
+            <text x="593" y="62" text-anchor="middle" class="ov-title" fill="#993C1D">代码生成</text>
+            <text x="593" y="82" text-anchor="middle" class="ov-sub">HTML/CSS/JS</text>
+            <text x="593" y="98" text-anchor="middle" class="ov-sub">LLM 流式输出</text>
+            <path d="M661,72 L696,72" class="ov-arrow"/>
+
+            <!-- WidgetRenderer -->
+            <rect x="698" y="35" width="132" height="75" rx="10" fill="#FAECE7" stroke="#D97757" stroke-width="1.5"/>
+            <text x="764" y="62" text-anchor="middle" class="ov-title" fill="#993C1D">页面渲染</text>
+            <text x="764" y="82" text-anchor="middle" class="ov-sub">沙箱 iframe</text>
+            <text x="764" y="98" text-anchor="middle" class="ov-sub">可交互组件</text>
+
+            <!-- Bottom row: details -->
+            <rect x="10" y="130" width="400" height="90" rx="8" fill="#F7F6F1" stroke="#E6E3D9" stroke-width="1"/>
+            <text x="30" y="155" class="ov-title" fill="#3D3D3A">前端负责</text>
+            <text x="30" y="178" class="ov-sub">注册 React 组件模板（useComponent / useRenderTool）</text>
+            <text x="30" y="196" class="ov-sub">创建安全沙箱渲染 AI 代码（WidgetRenderer）</text>
+            <text x="30" y="214" class="ov-sub">处理用户交互并同步状态到 Agent（useAgent / setState）</text>
+
+            <rect x="430" y="130" width="400" height="90" rx="8" fill="#F7F6F1" stroke="#E6E3D9" stroke-width="1"/>
+            <text x="450" y="155" class="ov-title" fill="#3D3D3A">Agent 负责</text>
+            <text x="450" y="178" class="ov-sub">理解用户意图并规划执行（LLM + 系统提示词）</text>
+            <text x="450" y="196" class="ov-sub">调用工具生成 HTML / 图表 / 表单（@tool 装饰器）</text>
+            <text x="450" y="214" class="ov-sub">维护唯一共享状态并响应变化（AgentState）</text>
+          </svg>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 1 — 项目是做什么的
+           ========================================================== -->
+      <section data-od-id="what-is-this">
+        <h2>这个项目是做什么的？</h2>
+        <hr class="rule">
+
+        <div class="card card-accent" style="margin-bottom: var(--sp-24);">
+          <p style="margin:0;">
+            <strong>一句话概括：</strong>你可以在聊天框里对 AI 说「帮我画一个二叉搜索树的动画演示」，
+            或者「用饼图展示这些销售数据」，AI 不会只回复文字描述，而是<strong>直接在页面上生成一个可以交互的可视化组件</strong> ——
+            你可以拖拽、缩放、点击、操作它，就像使用一个真正的网页应用。
+          </p>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: var(--sp-24);">
+          <div class="card card-outlined">
+            <h3 style="margin-bottom: var(--sp-8);">传统 AI 聊天应用</h3>
+            <div class="diagram-container" style="padding: var(--sp-16); border: none; background: transparent;">
+              <svg viewBox="0 0 380 160" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+                <style>
+                  .txt-u { font: 13px system-ui,sans-serif; fill: #3D3D3A; }
+                  .txt-bot { font: 13px system-ui,sans-serif; fill: #3D3D3A; }
+                </style>
+                <rect x="10" y="10" width="160" height="32" rx="6" fill="#F0EEE6"/>
+                <text x="90" y="30" text-anchor="middle" class="txt-u">画个饼图展示销售</text>
+                <rect x="210" y="10" width="160" height="32" rx="6" fill="#E3DACC"/>
+                <text x="290" y="30" text-anchor="middle" class="txt-bot">好的，这里有文字描述：产品A占40%，产品B占35%...</text>
+                <text x="190" y="80" text-anchor="middle" font="13px system-ui,sans-serif" fill="#87867F">—— 只返回文字，需要人工做图</text>
+              </svg>
+            </div>
+          </div>
+          <div class="card card-outlined" style="border-color: var(--clay);">
+            <h3 style="margin-bottom: var(--sp-8);">Generative UI 应用（本项目）</h3>
+            <div class="diagram-container" style="padding: var(--sp-16); border: none; background: transparent;">
+              <svg viewBox="0 0 380 160" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+                <rect x="10" y="10" width="160" height="32" rx="6" fill="#F0EEE6"/>
+                <text x="90" y="30" text-anchor="middle" font="13px system-ui,sans-serif" fill="#3D3D3A">画个饼图展示销售</text>
+                <rect x="210" y="10" width="72" height="32" rx="6" fill="#E3DACC"/>
+                <text x="246" y="30" text-anchor="middle" font="13px system-ui,sans-serif" fill="#3D3D3A">好的</text>
+                <rect x="210" y="50" width="160" height="90" rx="8" fill="white" stroke="#D1CFC5" stroke-width="1"/>
+                <circle cx="275" cy="85" r="20" fill="none" stroke="#D97757" stroke-width="12" stroke-dasharray="25 12.5"/>
+                <circle cx="275" cy="85" r="20" fill="none" stroke="#788C5D" stroke-width="12" stroke-dasharray="25 12.5" stroke-dashoffset="-25"/>
+                <text x="275" y="130" text-anchor="middle" font="11px system-ui,sans-serif" fill="#3D3D3A">可交互的饼图</text>
+                <text x="190" y="155" text-anchor="middle" font="13px system-ui,sans-serif" fill="#87867F">—— 直接生成可视化组件</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-inset">
+          <p style="margin:0; font-size:14px;">
+            <strong>具体能做什么？</strong> 这个项目内置了 10 个 Demo 示例，涵盖 5 大类别：
+          </p>
+          <div class="grid-3" style="margin-top: var(--sp-16);">
+            <div style="text-align:center; padding: var(--sp-12); background: var(--white); border-radius: var(--radius-sm);">
+              <div style="font-size:32px; line-height:1; margin-bottom: var(--sp-4); color: var(--clay);">&#x25C9;</div>
+              <div style="font-weight:600; font-size:13px; margin-bottom: 2px;">3D / 动画</div>
+              <div class="muted" style="font-size:11px;">太阳系模型 / 音乐均衡器 / 3D旋转体</div>
+            </div>
+            <div style="text-align:center; padding: var(--sp-12); background: var(--white); border-radius: var(--radius-sm);">
+              <div style="font-size:32px; line-height:1; margin-bottom: var(--sp-4); color: #185FA5;">&#x25A0;</div>
+              <div style="font-weight:600; font-size:13px; margin-bottom: 2px;">数据可视化</div>
+              <div class="muted" style="font-size:11px;">KPI 仪表盘 / 饼图 / 柱状图</div>
+            </div>
+            <div style="text-align:center; padding: var(--sp-12); background: var(--white); border-radius: var(--radius-sm);">
+              <div style="font-size:32px; line-height:1; margin-bottom: var(--sp-4); color: var(--olive);">&#x25B2;</div>
+              <div style="font-weight:600; font-size:13px; margin-bottom: 2px;">算法图解</div>
+              <div class="muted" style="font-size:11px;">二叉搜索树 / 排序对比 / 神经网络</div>
+            </div>
+            <div style="text-align:center; padding: var(--sp-12); background: var(--white); border-radius: var(--radius-sm);">
+              <div style="font-size:32px; line-height:1; margin-bottom: var(--sp-4); color: #854F0B;">&#x25C6;</div>
+              <div style="font-weight:600; font-size:13px; margin-bottom: 2px;">交互组件</div>
+              <div class="muted" style="font-size:11px;">番茄钟计时器 / 日程选择器</div>
+            </div>
+            <div style="text-align:center; padding: var(--sp-12); background: var(--white); border-radius: var(--radius-sm);">
+              <div style="font-size:32px; line-height:1; margin-bottom: var(--sp-4); color: #534AB7;">&#x25C8;</div>
+              <div style="font-weight:600; font-size:13px; margin-bottom: 2px;">UI 组件</div>
+              <div class="muted" style="font-size:11px;">天气卡片 / 发票卡片</div>
+            </div>
+            <div style="text-align:center; padding: var(--sp-12); background: var(--white); border-radius: var(--radius-sm);">
+              <div style="font-size:32px; line-height:1; margin-bottom: var(--sp-4); color: var(--rust);">&#x25CF;</div>
+              <div style="font-weight:600; font-size:13px; margin-bottom: 2px;">A2UI 表单</div>
+              <div class="muted" style="font-size:11px;">AI 生成登录表单等界面</div>
+            </div>
+          </div>
+          <p class="muted" style="margin-top: var(--sp-12); font-size:12px; margin-bottom:0;">
+            所有这些都是 AI 在收到自然语言指令后，实时生成的 HTML/CSS/JavaScript 代码，并在沙箱中安全渲染出来。
+          </p>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 2 — 核心概念
+           ========================================================== -->
+      <section data-od-id="core-concept">
+        <h2>什么是 Generative UI？核心概念</h2>
+        <hr class="rule">
+
+        <p>在深入代码之前，先理解三个核心角色的分工。可以把这个系统类比为<strong>一个餐厅</strong>：</p>
+
+        <div class="diagram-container">
+          <svg viewBox="0 0 840 280" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+            <style>
+              .box-u { fill: #FFFFFF; stroke: #D1CFC5; stroke-width: 1.5; }
+              .box-a { fill: #FFFFFF; stroke: #D97757; stroke-width: 1.5; }
+              .box-m { fill: #FFFFFF; stroke: #788C5D; stroke-width: 1.5; }
+              .lbl-title { font: 600 15px system-ui,sans-serif; fill: #141413; }
+              .lbl-sub { font: 13px system-ui,sans-serif; fill: #87867F; }
+              .lbl-desc { font: 12px system-ui,sans-serif; fill: #3D3D3A; }
+              .arrow-line { stroke: #D1CFC5; stroke-width: 2; fill: none; marker-end: url(#arrowhead); }
+            </style>
+            <defs>
+              <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#D1CFC5"/>
+              </marker>
+              <marker id="arrowhead-clay" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#D97757"/>
+              </marker>
+            </defs>
+            <!-- User -->
+            <rect x="20" y="30" width="220" height="210" rx="12" class="box-u"/>
+            <text x="130" y="60" text-anchor="middle" class="lbl-title">用户（食客）</text>
+            <text x="130" y="80" text-anchor="middle" class="lbl-sub">浏览器中的聊天界面</text>
+            <line x1="40" y1="95" x2="220" y2="95" stroke="#F0EEE6" stroke-width="1"/>
+            <text x="130" y="120" text-anchor="middle" class="lbl-desc">在聊天框输入自然语言</text>
+            <text x="130" y="140" text-anchor="middle" class="lbl-desc">"帮我画一个排序动画"</text>
+            <text x="130" y="165" text-anchor="middle" class="lbl-desc">看到 AI 生成的可视化结果</text>
+            <text x="130" y="190" text-anchor="middle" class="lbl-desc">可以交互操作生成的内容</text>
+            <text x="130" y="215" text-anchor="middle" class="lbl-desc">也能自己修改 todo 列表</text>
+
+            <!-- Agent -->
+            <rect x="310" y="30" width="220" height="210" rx="12" class="box-a"/>
+            <text x="420" y="60" text-anchor="middle" class="lbl-title">AI Agent（厨师）</text>
+            <text x="420" y="80" text-anchor="middle" class="lbl-sub">LangGraph Python 后端</text>
+            <line x1="330" y1="95" x2="510" y2="95" stroke="#F0EEE6" stroke-width="1"/>
+            <text x="420" y="120" text-anchor="middle" class="lbl-desc">理解用户意图</text>
+            <text x="420" y="140" text-anchor="middle" class="lbl-desc">决定调用哪些工具</text>
+            <text x="420" y="165" text-anchor="middle" class="lbl-desc">生成 HTML/CSS/JS 代码</text>
+            <text x="420" y="190" text-anchor="middle" class="lbl-desc">管理共享状态数据</text>
+            <text x="420" y="215" text-anchor="middle" class="lbl-desc">调用 LLM 产生回复</text>
+
+            <!-- Frontend -->
+            <rect x="600" y="30" width="220" height="210" rx="12" class="box-m"/>
+            <text x="710" y="60" text-anchor="middle" class="lbl-title">前端渲染器（盘子）</text>
+            <text x="710" y="80" text-anchor="middle" class="lbl-sub">Next.js + CopilotKit</text>
+            <line x1="620" y1="95" x2="800" y2="95" stroke="#F0EEE6" stroke-width="1"/>
+            <text x="710" y="120" text-anchor="middle" class="lbl-desc">注册 React 组件模板</text>
+            <text x="710" y="140" text-anchor="middle" class="lbl-desc">在沙箱 iframe 中渲染</text>
+            <text x="710" y="165" text-anchor="middle" class="lbl-desc">流式更新 DOM 内容</text>
+            <text x="710" y="190" text-anchor="middle" class="lbl-desc">处理用户交互事件</text>
+            <text x="710" y="215" text-anchor="middle" class="lbl-desc">同步状态到 Agent</text>
+
+            <!-- Arrows -->
+            <path d="M240,135 L305,135" class="arrow-line" marker-end="url(#arrowhead-clay)"/>
+            <text x="272" y="125" text-anchor="middle" font="10px system-ui,sans-serif" fill="#D97757">提问</text>
+
+            <path d="M530,135 L595,135" class="arrow-line"/>
+            <text x="562" y="125" text-anchor="middle" font="10px system-ui,sans-serif" fill="#87867F">生成</text>
+
+            <path d="M420,245 L420,265 L710,265 L710,245" stroke="#D97757" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/>
+            <text x="565" y="275" text-anchor="middle" font="10px system-ui,sans-serif" fill="#D97757">双向状态同步</text>
+          </svg>
+        </div>
+
+        <div class="callout">
+          <div class="callout-title">关键理解：AI 不是「回复文字」，而是「操作界面」</div>
+          <p style="margin:0;">
+            Generative UI 的核心思想是：让 AI 不仅能<strong>说</strong>，还能<strong>做</strong>。
+            AI 可以调用工具来修改数据、生成可视化组件、创建交互式图表 ——
+            这些操作的结果直接渲染为网页上的真实 UI 元素，而不是文本描述。
+          </p>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 3 — 项目架构总览
+           ========================================================== -->
+      <section data-od-id="architecture">
+        <h2>项目架构总览</h2>
+        <hr class="rule">
+
+        <p>这是一个 <strong>Turborepo 单体仓库（Monorepo）</strong>，包含三个独立的子项目，各自负责不同职责：</p>
+
+        <div class="diagram-container" style="padding: var(--sp-32);">
+          <svg viewBox="0 0 840 520" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+            <style>
+              .arch-box { fill: #FFFFFF; stroke-width: 1.5; }
+              .arch-title { font: 600 16px system-ui,sans-serif; }
+              .arch-sub { font: 12px system-ui,sans-serif; fill: #87867F; }
+              .arch-file { font: 11px ui-monospace,monospace; fill: #3D3D3A; }
+              .arch-arrow { stroke-width: 2; fill: none; }
+              .arch-label { font: 11px system-ui,sans-serif; }
+            </style>
+            <defs>
+              <marker id="arch-arrowhead" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+                <polygon points="0 0, 7 2.5, 0 5" fill="#87867F"/>
+              </marker>
+            </defs>
+
+            <!-- App box -->
+            <rect x="20" y="20" width="800" height="150" rx="12" class="arch-box" stroke="#D97757"/>
+            <rect x="20" y="20" width="800" height="36" rx="12" fill="#FAECE7"/>
+            <rect x="20" y="44" width="800" height="12" fill="#FAECE7"/>
+            <text x="40" y="44" class="arch-title" fill="#993C1D">apps/app — Next.js 前端</text>
+            <text x="230" y="44" class="arch-sub" fill="#993C1D">端口 3000 | React 19 + TailwindCSS 4</text>
+            <text x="40" y="72" class="arch-file">page.tsx — 主页面：聊天 + Canvas + Demo 画廊</text>
+            <text x="40" y="92" class="arch-file">use-generative-ui-examples.tsx — 注册所有 GenUI 组件</text>
+            <text x="40" y="112" class="arch-file">widget-renderer.tsx — 核心：沙箱 iframe 渲染器</text>
+            <text x="40" y="132" class="arch-file">api/copilotkit/route.ts — API 路由，连接 Agent 后端</text>
+            <text x="40" y="152" class="arch-file">components/generative-ui/ — 图表 / 导出 / 模板库</text>
+
+            <!-- Agent box -->
+            <rect x="20" y="190" width="800" height="150" rx="12" class="arch-box" stroke="#185FA5"/>
+            <rect x="20" y="190" width="800" height="36" rx="12" fill="#E6F1FB"/>
+            <rect x="20" y="214" width="800" height="12" fill="#E6F1FB"/>
+            <text x="40" y="214" class="arch-title" fill="#0C447C">apps/agent — LangGraph Python Agent</text>
+            <text x="310" y="214" class="arch-sub" fill="#0C447C">端口 8123 | Python + FastAPI</text>
+            <text x="40" y="242" class="arch-file">main.py — Agent 入口：模型、工具、提示词</text>
+            <text x="40" y="262" class="arch-file">src/todos.py — Todo 状态定义 + 增删改工具</text>
+            <text x="40" y="282" class="arch-file">src/query.py — 查询工具，读取 CSV 返回数据</text>
+            <text x="40" y="302" class="arch-file">src/plan.py — 生成前必经的规划步骤工具</text>
+            <text x="40" y="322" class="arch-file">src/form.py / templates.py — 表单 + 模板管理</text>
+
+            <!-- MCP box -->
+            <rect x="20" y="360" width="800" height="130" rx="12" class="arch-box" stroke="#788C5D"/>
+            <rect x="20" y="360" width="800" height="36" rx="12" fill="#EAF3DE"/>
+            <rect x="20" y="384" width="800" height="12" fill="#EAF3DE"/>
+            <text x="40" y="384" class="arch-title" fill="#27500A">apps/mcp — MCP 工具服务器</text>
+            <text x="270" y="384" class="arch-sub" fill="#27500A">端口 3100 | Hono + MCP SDK</text>
+            <text x="40" y="412" class="arch-file">server.ts — MCP 服务：技能资源 + 提示词 + 文档组装</text>
+            <text x="40" y="432" class="arch-file">renderer.ts — 设计系统副本（主题 / SVG类 / 表单）</text>
+            <text x="40" y="452" class="arch-file">skills/*.txt — Agent 可加载的技能最佳实践</text>
+
+            <!-- Connection arrows with labels -->
+            <path d="M440,170 L440,188" class="arch-arrow" stroke="#D97757" marker-end="url(#arch-arrowhead)"/>
+            <text x="455" y="183" class="arch-label" fill="#D97757">HTTP 请求 / SSE 流</text>
+
+            <path d="M660,340 L660,358" class="arch-arrow" stroke="#788C5D" marker-end="url(#arch-arrowhead)"/>
+            <text x="675" y="353" class="arch-label" fill="#788C5D">加载技能 + 文档工具</text>
+
+            <text x="740" y="183" class="arch-label" fill="#87867F">CopilotKit SDK 负责</text>
+            <text x="740" y="198" class="arch-label" fill="#87867F">前后端通信协议</text>
+          </svg>
+        </div>
+
+        <div class="grid-3" style="margin-top: var(--sp-16);">
+          <div class="card card-outlined">
+            <div class="flex-row" style="margin-bottom: var(--sp-8);">
+              <span class="badge badge-clay">前端</span>
+            </div>
+            <h3>负责「呈现」</h3>
+            <p class="muted" style="font-size:13px; margin:0;">
+              提供聊天界面、注册 UI 组件模板、在 iframe 中安全渲染 AI 生成的代码、
+              管理主题切换、处理用户对 todo 的编辑操作。
+            </p>
+          </div>
+          <div class="card card-outlined">
+            <div class="flex-row" style="margin-bottom: var(--sp-8);">
+              <span class="badge badge-info">后端</span>
+            </div>
+            <h3>负责「思考」</h3>
+            <p class="muted" style="font-size:13px; margin:0;">
+              运行 LLM 大模型、理解用户意图、决定调用哪个工具、生成 HTML 代码、
+              维护共享状态（todos 等）、执行业务逻辑。
+            </p>
+          </div>
+          <div class="card card-outlined">
+            <div class="flex-row" style="margin-bottom: var(--sp-8);">
+              <span class="badge badge-olive">MCP</span>
+            </div>
+            <h3>负责「赋能」</h3>
+            <p class="muted" style="font-size:13px; margin:0;">
+              为 AI Agent 提供可加载的技能文件（最佳实践指南）、
+              设计系统模板、文档组装工具，让 Agent 能力更强。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 4 — 四大核心模式
+           ========================================================== -->
+      <section data-od-id="four-patterns">
+        <h2>四大核心模式 —— Generative UI 如何实现</h2>
+        <hr class="rule">
+
+        <p>这个项目的 Generative UI 能力由<strong>四种互补的模式</strong>共同构成，每种模式解决不同的问题：</p>
+
+        <!-- Pattern 1 -->
+        <div class="pattern-card" id="pattern-1">
+          <div class="pattern-num">1</div>
+          <h3>后端工具 + 前端组件注册（Backend Tool + useComponent）</h3>
+          <p class="muted" style="font-size:14px; margin-bottom: var(--sp-16);">
+            最基础的模式：AI 在后端调用一个「工具」，前端把工具返回的数据渲染成 React 组件。
+          </p>
+
+          <div class="diagram-container">
+            <svg viewBox="0 0 840 220" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+              <style>
+                .p1-box { fill: #FFFFFF; stroke-width: 1.5; }
+                .p1-title { font: 500 13px system-ui,sans-serif; }
+                .p1-code { font: 11px ui-monospace,monospace; fill: #3D3D3A; }
+                .p1-arrow { stroke: #D97757; stroke-width: 2; fill: none; marker-end: url(#p1-arrow); }
+                .p1-arrow-gray { stroke: #D1CFC5; stroke-width: 2; fill: none; marker-end: url(#p1-arrow-gray); }
+                .p1-step { font: 600 11px system-ui,sans-serif; fill: #FFFFFF; }
+                .p1-step-bg { fill: #D97757; }
+              </style>
+              <defs>
+                <marker id="p1-arrow" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+                  <polygon points="0 0, 7 2.5, 0 5" fill="#D97757"/>
+                </marker>
+                <marker id="p1-arrow-gray" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+                  <polygon points="0 0, 7 2.5, 0 5" fill="#D1CFC5"/>
+                </marker>
+              </defs>
+
+              <!-- Backend side -->
+              <rect x="10" y="50" width="280" height="130" rx="8" class="p1-box" stroke="#185FA5"/>
+              <circle cx="30" cy="65" r="12" class="p1-step-bg"/>
+              <text x="30" y="69" text-anchor="middle" class="p1-step">1</text>
+              <text x="50" y="70" class="p1-title" fill="#0C447C">Agent 定义工具（Python）</text>
+              <text x="30" y="100" class="p1-code">@tool</text>
+              <text x="30" y="118" class="p1-code">def manage_todos(todos):</text>
+              <text x="30" y="136" class="p1-code">    return Command(update={"todos": todos})</text>
+              <text x="30" y="158" class="p1-code"># LLM 决定调用此工具 → 修改状态</text>
+
+              <!-- CopilotKit middleware -->
+              <rect x="320" y="65" width="200" height="40" rx="8" fill="#F0EEE6" stroke="#D1CFC5" stroke-width="1"/>
+              <text x="420" y="90" text-anchor="middle" class="p1-title" fill="#3D3D3A">CopilotKit 中间件</text>
+
+              <!-- Frontend side -->
+              <rect x="550" y="50" width="280" height="130" rx="8" class="p1-box" stroke="#D97757"/>
+              <circle cx="570" cy="65" r="12" class="p1-step-bg"/>
+              <text x="570" y="69" text-anchor="middle" class="p1-step">2</text>
+              <text x="590" y="70" class="p1-title" fill="#993C1D">前端注册组件（TypeScript）</text>
+              <text x="570" y="100" class="p1-code">useComponent({</text>
+              <text x="570" y="118" class="p1-code">  name: "pieChart",</text>
+              <text x="570" y="136" class="p1-code">  parameters: PieChartProps,</text>
+              <text x="570" y="158" class="p1-code">  render: PieChart  // React 组件</text>
+
+              <!-- Arrows -->
+              <path d="M290,85 L318,85" class="p1-arrow-gray"/>
+              <path d="M520,85 L548,85" class="p1-arrow-gray"/>
+
+              <!-- Result -->
+              <rect x="320" y="170" width="200" height="36" rx="8" fill="#FAECE7" stroke="#D97757" stroke-width="1"/>
+              <circle cx="340" cy="188" r="12" class="p1-step-bg"/>
+              <text x="340" y="192" text-anchor="middle" class="p1-step">3</text>
+              <text x="360" y="193" class="p1-title" fill="#993C1D">页面渲染出真实图表</text>
+            </svg>
+          </div>
+
+          <details>
+            <summary>查看完整代码示例</summary>
+            <div class="details-content">
+              <p class="file-path">apps/agent/src/todos.py — Agent 端工具定义</p>
+              <pre>@tool
+def manage_todos(todos: list[Todo], runtime: ToolRuntime) -> Command:
+    """Manage the current todos."""
+    for todo in todos:
+        if "id" not in todo or not todo["id"]:
+            todo["id"] = str(uuid.uuid4())
+    return Command(update={
+        "todos": todos,
+        "messages": [ToolMessage(content="Successfully updated todos",
+                                  tool_call_id=runtime.tool_call_id)]
+    })</pre>
+              <p class="file-path">apps/app/src/hooks/use-generative-ui-examples.tsx — 前端组件注册</p>
+              <pre>// 注册饼图组件：Agent 调用 pieChart 工具时，前端自动渲染 PieChart 组件
+useComponent({
+  name: "pieChart",
+  description: "Displays data as a pie chart.",
+  parameters: PieChartProps,  // Zod schema 定义参数类型
+  render: PieChart,           // React 组件
+});
+
+// 注册柱状图组件
+useComponent({
+  name: "barChart",
+  parameters: BarChartProps,
+  render: BarChart,
+});</pre>
+            </div>
+          </details>
+        </div>
+
+        <!-- Pattern 2 -->
+        <div class="pattern-card" id="pattern-2">
+          <div class="pattern-num">2</div>
+          <h3>沙箱 Widget 渲染器（Sandboxed Widget Renderer）— 核心创新</h3>
+          <p class="muted" style="font-size:14px; margin-bottom: var(--sp-16);">
+            这是整个项目最精妙的部分。AI 生成的不再是固定的图表组件，而是<strong>任意的 HTML/CSS/JavaScript 代码</strong>，
+            在一个安全的沙箱环境中渲染和执行。
+          </p>
+
+          <!-- Part A: 整体数据流 -->
+          <div class="diagram-container" style="margin-bottom: var(--sp-8);">
+            <p class="muted" style="font-size:11px; margin-bottom: var(--sp-8);">图 A — 从 Agent 到 iframe 的数据流</p>
+            <svg viewBox="0 0 840 120" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+              <style>
+                .wa-box { fill: #FFFFFF; stroke-width: 1.5; }
+                .wa-title { font: 600 13px system-ui,sans-serif; }
+                .wa-code { font: 10px ui-monospace,monospace; fill: #3D3D3A; }
+                .wa-arrow { stroke: #D97757; stroke-width: 2.5; fill: none; marker-end: url(#wa-arrow); }
+              </style>
+              <defs>
+                <marker id="wa-arrow" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                  <polygon points="0 0, 8 3, 0 6" fill="#D97757"/>
+                </marker>
+              </defs>
+              <rect x="5" y="15" width="195" height="90" rx="8" class="wa-box" stroke="#185FA5"/>
+              <text x="102" y="40" text-anchor="middle" class="wa-title" fill="#0C447C">LLM 流式生成</text>
+              <text x="102" y="62" text-anchor="middle" class="wa-code">HTML 片段逐步输出</text>
+              <text x="102" y="80" text-anchor="middle" class="wa-code">含 inline CSS + JS</text>
+              <text x="102" y="96" text-anchor="middle" class="wa-code" fill="#87867F">Agent → CopilotKit SDK</text>
+
+              <path d="M200,60 L260,60" class="wa-arrow"/>
+              <text x="230" y="52" text-anchor="middle" font="9px system-ui,sans-serif" fill="#D97757">流式</text>
+
+              <rect x="262" y="15" width="195" height="90" rx="8" class="wa-box" stroke="#D97757"/>
+              <text x="359" y="40" text-anchor="middle" class="wa-title" fill="#993C1D">WidgetRenderer</text>
+              <text x="359" y="62" text-anchor="middle" class="wa-code">接收 {title, desc, html}</text>
+              <text x="359" y="80" text-anchor="middle" class="wa-code">创建空壳 iframe</text>
+              <text x="359" y="96" text-anchor="middle" class="wa-code" fill="#87867F">逐步 postMessage 推送</text>
+
+              <path d="M457,60 L517,60" class="wa-arrow"/>
+
+              <rect x="519" y="15" width="195" height="90" rx="8" class="wa-box" stroke="#788C5D"/>
+              <text x="616" y="40" text-anchor="middle" class="wa-title" fill="#27500A">沙箱 iframe</text>
+              <text x="616" y="62" text-anchor="middle" class="wa-code">sandbox + CSP 隔离</text>
+              <text x="616" y="80" text-anchor="middle" class="wa-code">Idiomorph DOM diff</text>
+              <text x="616" y="96" text-anchor="middle" class="wa-code" fill="#87867F">脚本完成后再执行</text>
+
+              <path d="M714,60 L774,60" class="wa-arrow"/>
+
+              <rect x="725" y="15" width="110" height="90" rx="8" fill="#EAF3DE" stroke="#788C5D" stroke-width="1.5"/>
+              <text x="780" y="58" text-anchor="middle" class="wa-title" fill="#27500A">页面渲染</text>
+              <text x="780" y="78" text-anchor="middle" font="9px system-ui,sans-serif" fill="#87867F">可交互</text>
+            </svg>
+          </div>
+
+          <!-- Part B: 三层核心技术 -->
+          <div class="diagram-container">
+            <p class="muted" style="font-size:11px; margin-bottom: var(--sp-8);">图 B — 三个核心技术点详解</p>
+            <svg viewBox="0 0 840 250" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+              <style>
+                .wb-box { fill: #FFFFFF; stroke-width: 1.5; }
+                .wb-title { font: 600 13px system-ui,sans-serif; fill: #141413; }
+                .wb-sub { font: 11px system-ui,sans-serif; fill: #87867F; }
+                .wb-code { font: 10px ui-monospace,monospace; fill: #3D3D3A; }
+              </style>
+
+              <!-- Tech 1: 空壳加载策略 -->
+              <rect x="5" y="10" width="270" height="230" rx="8" class="wb-box" stroke="#D97757"/>
+              <rect x="5" y="10" width="270" height="36" rx="8" fill="#FAECE7"/>
+              <rect x="5" y="34" width="270" height="12" fill="#FAECE7"/>
+              <text x="140" y="33" text-anchor="middle" class="wb-title" fill="#993C1D">空壳加载策略</text>
+              <text x="20" y="65" class="wb-code">iframe.srcdoc = assembleShell("")</text>
+              <text x="20" y="83" class="wb-code">→ 先加载空 HTML 结构</text>
+              <line x1="15" y1="93" x2="260" y2="93" stroke="#F0EEE6" stroke-width="1"/>
+              <text x="20" y="113" class="wb-code" fill="#3D3D3A">为什么不用 srcdoc 直接</text>
+              <text x="20" y="131" class="wb-code" fill="#3D3D3A">设置最终内容？</text>
+              <text x="20" y="153" class="wb-code" fill="#87867F">LLM 流式输出时 HTML 片段</text>
+              <text x="20" y="171" class="wb-code" fill="#87867F">是不完整的（&lt;style&gt;可能</text>
+              <text x="20" y="189" class="wb-code" fill="#87867F">未闭合）。直接设 srcdoc</text>
+              <text x="20" y="207" class="wb-code" fill="#87867F">会破坏 bridge 脚本。</text>
+              <text x="20" y="229" class="wb-code" fill="#D97757">postMessage 逐片推送才安全</text>
+
+              <!-- Tech 2: Idiomorph -->
+              <rect x="285" y="10" width="270" height="230" rx="8" class="wb-box" stroke="#185FA5"/>
+              <rect x="285" y="10" width="270" height="36" rx="8" fill="#E6F1FB"/>
+              <rect x="285" y="34" width="270" height="12" fill="#E6F1FB"/>
+              <text x="420" y="33" text-anchor="middle" class="wb-title" fill="#0C447C">Idiomorph DOM Morphing</text>
+              <text x="300" y="65" class="wb-code">Idiomorph.morph(content, tmp, {</text>
+              <text x="300" y="83" class="wb-code">  morphStyle: 'innerHTML'</text>
+              <text x="300" y="101" class="wb-code">})</text>
+              <line x1="295" y1="111" x2="540" y2="111" stroke="#F0EEE6" stroke-width="1"/>
+              <text x="300" y="131" class="wb-code" fill="#3D3D3A">不用 innerHTML 整体替换</text>
+              <text x="300" y="149" class="wb-code" fill="#3D3D3A">→ 已存在节点保持不变</text>
+              <text x="300" y="171" class="wb-code" fill="#87867F">→ 动画不中断</text>
+              <text x="300" y="189" class="wb-code" fill="#87867F">→ 输入状态不丢失</text>
+              <text x="300" y="211" class="wb-code" fill="#87867F">→ 新节点加 morph-enter 动画</text>
+              <text x="300" y="229" class="wb-code" fill="#185FA5">异常时 fallback 到 innerHTML</text>
+
+              <!-- Tech 3: Script Execution -->
+              <rect x="565" y="10" width="270" height="230" rx="8" class="wb-box" stroke="#788C5D"/>
+              <rect x="565" y="10" width="270" height="36" rx="8" fill="#EAF3DE"/>
+              <rect x="565" y="34" width="270" height="12" fill="#EAF3DE"/>
+              <text x="700" y="33" text-anchor="middle" class="wb-title" fill="#27500A">脚本执行管控</text>
+              <text x="580" y="65" class="wb-code">等 HTML 完整后才执行脚本</text>
+              <text x="580" y="83" class="wb-code">→ 检测 script 标签配对</text>
+              <line x1="575" y1="93" x2="820" y2="93" stroke="#F0EEE6" stroke-width="1"/>
+              <text x="580" y="113" class="wb-code" fill="#3D3D3A">外部脚本顺序加载：</text>
+              <text x="580" y="131" class="wb-code" fill="#3D3D3A">script.onload → 下一个</text>
+              <text x="580" y="153" class="wb-code" fill="#87867F">→ 内联代码能用 Three.js</text>
+              <text x="580" y="175" class="wb-code" fill="#D97757">自动检测 ES Module：</text>
+              <text x="580" y="193" class="wb-code" fill="#D97757">含 import 语句 → 自动</text>
+              <text x="580" y="211" class="wb-code" fill="#D97757">添加 type="module"</text>
+              <text x="580" y="229" class="wb-code" fill="#87867F">去重：data-exec-hash 防重复</text>
+            </svg>
+          </div>
+
+          <details>
+            <summary>查看 WidgetRenderer 核心代码片段</summary>
+            <div class="details-content">
+              <p class="file-path">apps/app/src/components/generative-ui/widget-renderer.tsx</p>
+              <pre>// iframe 加载空壳，内容通过 postMessage 流式推送
+function assembleShell(initialHtml: string = ""): string {
+  return `&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;script type="importmap"&gt;
+  {
+    "imports": {
+      "three": "https://esm.sh/three",
+      "gsap": "https://esm.sh/gsap",
+      "d3": "https://esm.sh/d3"
+    }
+  }
+  &lt;/script&gt;
+  &lt;meta http-equiv="Content-Security-Policy"
+    content="script-src 'unsafe-inline' https://esm.sh ..."&gt;
+  &lt;style&gt;
+    ${THEME_CSS}      /* 主题变量 */
+    ${SVG_CLASSES_CSS} /* SVG 颜色类 */
+    ${FORM_STYLES_CSS} /* 表单样式 */
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div id="content"&gt;${initialHtml}&lt;/div&gt;
+  &lt;script&gt;${IDIOMORPH_JS}&lt;/script&gt;  /* DOM diff 引擎 */
+  &lt;script&gt;${BRIDGE_JS}&lt;/script&gt;       /* 双向通信 */
+&lt;/body&gt;
+&lt;/html&gt;`;
+}</pre>
+            </div>
+          </details>
+        </div>
+
+        <!-- Pattern 3 -->
+        <div class="pattern-card" id="pattern-3">
+          <div class="pattern-num">3</div>
+          <h3>可视化规划管线（Visualization Planning Pipeline）</h3>
+          <p class="muted" style="font-size:14px; margin-bottom: var(--sp-16);">
+            AI 生成可视化内容前，必须先经过一个「规划」步骤。这是一个强制性的四步工作流，确保生成质量。
+          </p>
+
+          <div class="diagram-container">
+            <svg viewBox="0 0 840 140" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+              <style>
+                .step-rect { fill: #FFFFFF; stroke-width: 1.5; }
+                .step-num-circle { fill: #D97757; }
+                .step-num-text { font: 600 12px system-ui,sans-serif; fill: #FFFFFF; }
+                .step-label { font: 500 13px system-ui,sans-serif; fill: #3D3D3A; }
+                .step-desc { font: 11px system-ui,sans-serif; fill: #87867F; }
+                .conn-line { stroke: #D97757; stroke-width: 2; fill: none; marker-end: url(#step-arrow); }
+              </style>
+              <defs>
+                <marker id="step-arrow" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+                  <polygon points="0 0, 7 2.5, 0 5" fill="#D97757"/>
+                </marker>
+              </defs>
+
+              <!-- Step 1 -->
+              <rect x="10" y="30" width="180" height="90" rx="8" class="step-rect" stroke="#D1CFC5"/>
+              <circle cx="30" cy="50" r="12" class="step-num-circle"/>
+              <text x="30" y="54" text-anchor="middle" class="step-num-text">1</text>
+              <text x="50" y="55" class="step-label">确认请求</text>
+              <text x="30" y="78" class="step-desc">1-2 句简短文字</text>
+              <text x="30" y="95" class="step-desc">确认用户意图</text>
+
+              <path d="M190,75 L218,75" class="conn-line"/>
+
+              <!-- Step 2 -->
+              <rect x="220" y="30" width="180" height="90" rx="8" class="step-rect" stroke="#D97757"/>
+              <circle cx="240" cy="50" r="12" class="step-num-circle"/>
+              <text x="240" y="54" text-anchor="middle" class="step-num-text">2</text>
+              <text x="260" y="55" class="step-label">规划方案</text>
+              <text x="240" y="78" class="step-desc">调用 plan_visualization</text>
+              <text x="240" y="95" class="step-desc">方案 + 技术 + 关键元素</text>
+
+              <path d="M400,75 L428,75" class="conn-line"/>
+
+              <!-- Step 3 -->
+              <rect x="430" y="30" width="180" height="90" rx="8" class="step-rect" stroke="#D97757"/>
+              <circle cx="450" cy="50" r="12" class="step-num-circle"/>
+              <text x="450" y="54" text-anchor="middle" class="step-num-text">3</text>
+              <text x="470" y="55" class="step-label">构建可视化</text>
+              <text x="450" y="78" class="step-desc">调用 widgetRenderer</text>
+              <text x="450" y="95" class="step-desc">或 pieChart / barChart</text>
+
+              <path d="M610,75 L638,75" class="conn-line"/>
+
+              <!-- Step 4 -->
+              <rect x="640" y="30" width="190" height="90" rx="8" class="step-rect" stroke="#D1CFC5"/>
+              <circle cx="660" cy="50" r="12" class="step-num-circle"/>
+              <text x="660" y="54" text-anchor="middle" class="step-num-text">4</text>
+              <text x="680" y="55" class="step-label">讲解结果</text>
+              <text x="660" y="78" class="step-desc">2-3 句解释</text>
+              <text x="660" y="95" class="step-desc">引导进一步探索</text>
+            </svg>
+          </div>
+
+          <div class="callout">
+            <div class="callout-title">为什么要有规划步骤？</div>
+            <p style="margin:0;">
+              这是通过<strong>系统提示词（System Prompt）</strong>强制执行的。如果不加这个约束，
+              AI 可能直接生成质量低劣的内容。规划步骤让 AI 先「想清楚」要做什么、用什么技术、
+              包含哪些关键元素，然后再动手写代码，产出质量显著提升。
+            </p>
+          </div>
+        </div>
+
+        <!-- Pattern 4 -->
+        <div class="pattern-card" id="pattern-4">
+          <div class="pattern-num">4</div>
+          <h3>人机协同（Human-in-the-Loop + Frontend Tools）</h3>
+          <p class="muted" style="font-size:14px; margin-bottom: var(--sp-16);">
+            AI 不只是单向输出，还可以<strong>暂停执行、询问用户意见</strong>，等待用户做出选择后再继续。
+          </p>
+
+          <div class="grid-2">
+            <div class="card card-inset">
+              <h3 style="margin-bottom: var(--sp-8);">Human-in-the-Loop：暂停 → 询问 → 继续</h3>
+              <div class="diagram-container" style="padding: var(--sp-8); border: none; background: transparent;">
+                <svg viewBox="0 0 340 180" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+                  <rect x="10" y="10" width="140" height="36" rx="6" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1"/>
+                  <text x="80" y="33" text-anchor="middle" font="12px system-ui,sans-serif" fill="#3D3D3A">Agent 调用工具</text>
+                  <path d="M150,28 L185,28" stroke="#D97757" stroke-width="1.5" fill="none" marker-end="url(#h-arrow)"/>
+                  <rect x="187" y="10" width="140" height="36" rx="6" fill="#FFFFFF" stroke="#D97757" stroke-width="1.5"/>
+                  <text x="257" y="33" text-anchor="middle" font="12px system-ui,sans-serif" fill="#993C1D">弹出选择界面</text>
+                  <path d="M257,46 L257,75" stroke="#D97757" stroke-width="1.5" fill="none" marker-end="url(#h-arrow)"/>
+                  <rect x="187" y="77" width="140" height="36" rx="6" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1"/>
+                  <text x="257" y="100" text-anchor="middle" font="12px system-ui,sans-serif" fill="#3D3D3A">用户做出选择</text>
+                  <path d="M187,95 L152,95" stroke="#D97757" stroke-width="1.5" fill="none" marker-end="url(#h-arrow-left)"/>
+                  <rect x="10" y="77" width="140" height="36" rx="6" fill="#FAECE7" stroke="#D97757" stroke-width="1"/>
+                  <text x="80" y="100" text-anchor="middle" font="12px system-ui,sans-serif" fill="#993C1D">Agent 收到结果继续</text>
+                  <defs>
+                    <marker id="h-arrow" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+                      <polygon points="0 0, 7 2.5, 0 5" fill="#D97757"/>
+                    </marker>
+                    <marker id="h-arrow-left" markerWidth="7" markerHeight="5" refX="0" refY="2.5" orient="auto">
+                      <polygon points="7 0, 0 2.5, 7 5" fill="#D97757"/>
+                    </marker>
+                  </defs>
+                </svg>
+              </div>
+              <p class="muted" style="font-size:12px; margin:0;">
+                示例：Agent 要安排会议 → 调用 <code>scheduleTime</code> →
+                前端弹出三个时间段供用户选择 → 用户点击选择 → Agent 确认并继续。
+              </p>
+            </div>
+
+            <div class="card card-inset">
+              <h3 style="margin-bottom: var(--sp-8);">Frontend Tool：纯前端执行</h3>
+              <div class="diagram-container" style="padding: var(--sp-8); border: none; background: transparent;">
+                <svg viewBox="0 0 340 180" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+                  <rect x="10" y="10" width="140" height="36" rx="6" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1"/>
+                  <text x="80" y="33" text-anchor="middle" font="12px system-ui,sans-serif" fill="#3D3D3A">Agent 调用工具</text>
+                  <path d="M150,28 L185,28" stroke="#788C5D" stroke-width="1.5" fill="none" marker-end="url(#f-arrow)"/>
+                  <rect x="187" y="10" width="140" height="36" rx="6" fill="#EAF3DE" stroke="#788C5D" stroke-width="1.5"/>
+                  <text x="257" y="33" text-anchor="middle" font="12px system-ui,sans-serif" fill="#27500A">浏览器本地执行</text>
+                  <path d="M257,46 L257,75" stroke="#788C5D" stroke-width="1.5" fill="none" marker-end="url(#f-arrow)"/>
+                  <rect x="187" y="77" width="140" height="36" rx="6" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1"/>
+                  <text x="257" y="100" text-anchor="middle" font="12px system-ui,sans-serif" fill="#3D3D3A">直接操作本地状态</text>
+                  <defs>
+                    <marker id="f-arrow" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+                      <polygon points="0 0, 7 2.5, 0 5" fill="#788C5D"/>
+                    </marker>
+                  </defs>
+                </svg>
+              </div>
+              <p class="muted" style="font-size:12px; margin:0;">
+                示例：Agent 调用 <code>toggleTheme</code> → 不需要后端参与，
+                前端直接执行切换明/暗主题，速度快、不需要网络请求。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 5 — 数据流：Agent State 模式
+           ========================================================== -->
+      <section data-od-id="data-flow">
+        <h2>数据流：Agent State 双向同步模式</h2>
+        <hr class="rule">
+
+        <p>这是 CopilotKit v2 最核心的设计理念：<strong>状态数据只存在于 Agent 后端，前端只是一面「镜子」</strong>，通过读写 Agent 状态来驱动 UI 更新。</p>
+
+        <div class="diagram-container" style="padding:var(--sp-24);">
+          <!-- Agent State 双向同步流程 — HTML 布局替代 SVG 避免坐标错乱 -->
+          <!-- 顶部：唯一数据源 -->
+          <div style="text-align:center; margin-bottom:var(--sp-24);">
+            <div style="display:inline-block; border:2px solid #185FA5; border-radius:12px; padding:var(--sp-16) var(--sp-32); background:#E6F1FB; max-width:520px;">
+              <div style="font-weight:600; color:#0C447C; margin-bottom:var(--sp-8);">Agent State（唯一数据源）</div>
+              <pre style="margin:0; font-size:12px; background:var(--white); text-align:left;">{ todos: [
+  { id: "1", title: "学习 React", status: "pending" },
+  { id: "2", title: "写代码",   status: "completed" }
+] }</pre>
+            </div>
+          </div>
+          <!-- 三列：左 / 中 / 右 -->
+          <div style="display:grid; grid-template-columns:1fr auto 1fr; gap:var(--sp-16); align-items:center;">
+            <!-- 左：用户路径 -->
+            <div style="text-align:center;">
+              <div style="font-size:13px; color:var(--slate); margin-bottom:var(--sp-8);"><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--clay);color:white;font-weight:700;font-size:12px;margin-right:6px;">1</span>用户在界面上勾选 todo</div>
+              <div style="border:1px solid var(--clay); border-radius:var(--radius-sm); padding:var(--sp-12); background:#FAECE7; font-size:13px;">
+                <strong style="color:#993C1D;">前端调用</strong><br>
+                <code>agent.setState({ todos })</code>
+              </div>
+              <div style="font-size:22px; color:var(--clay); margin:8px 0;">↑</div>
+              <div style="font-size:12px; color:var(--gray-500);">状态上报到 Agent</div>
+            </div>
+            <!-- 中：同步层 -->
+            <div style="text-align:center; padding:0 var(--sp-16);">
+              <div style="border:1px solid var(--gray-300); border-radius:var(--radius-sm); padding:var(--sp-12) var(--sp-16); background:var(--gray-50); font-size:13px; color:var(--gray-700); white-space:nowrap;">
+                CopilotKit<br>自动双向同步
+              </div>
+              <div style="font-size:22px; color:var(--clay); margin:8px 0;">↓</div>
+              <div style="border:1px solid var(--gray-300); border-radius:var(--radius-sm); padding:var(--sp-12) var(--sp-16); background:var(--white); font-size:12px; color:var(--gray-700);">
+                <span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--clay);color:white;font-weight:700;font-size:11px;margin-right:4px;">3</span>
+                UI 自动重新渲染
+              </div>
+            </div>
+            <!-- 右：Agent 路径 -->
+            <div style="text-align:center;">
+              <div style="font-size:13px; color:var(--slate); margin-bottom:var(--sp-8);"><span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--clay);color:white;font-weight:700;font-size:12px;margin-right:6px;">2</span>Agent 调用 manage_todos</div>
+              <div style="border:1px solid #185FA5; border-radius:var(--radius-sm); padding:var(--sp-12); background:#E6F1FB; font-size:13px;">
+                <code style="color:#0C447C;">const { agent } = useAgent()</code><br>
+                <code style="color:#0C447C;">agent.state?.todos</code>
+              </div>
+              <div style="font-size:22px; color:#185FA5; margin:8px 0;">↑</div>
+              <div style="font-size:12px; color:var(--gray-500);">状态变化推送到前端</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div class="callout-title">为什么这种模式比传统方式更好？</div>
+          <p style="margin:0;">
+            传统方式需要在前后端各维护一份状态，还要写同步代码。<br>
+            Agent State 模式：<strong>状态只在 Agent 后端</strong>，前端通过 <code>useAgent()</code> hook 读写，
+            CopilotKit 负责自动同步。用户改状态 → Agent 知道，Agent 改状态 → UI 自动更新。
+            没有重复的状态管理代码，没有同步 bug。
+          </p>
+        </div>
+
+        <details>
+          <summary>查看状态定义代码</summary>
+          <div class="details-content">
+            <p class="file-path">apps/agent/src/todos.py — 后端状态定义</p>
+            <pre>class Todo(TypedDict):
+    id: str
+    title: str
+    description: str
+    emoji: str
+    status: Literal["pending", "completed"]
+
+class AgentState(BaseAgentState):
+    todos: list[Todo]</pre>
+            <p class="file-path">apps/app/src/components/canvas/index.tsx — 前端读写状态</p>
+            <pre>const { agent } = useAgent();
+
+// 读取：agent.state?.todos
+// 写入：agent.setState({ todos: updatedTodos })
+
+return (
+  &lt;TodoList
+    todos={agent.state?.todos || []}                    // 读取
+    onUpdate={(todos) => agent.setState({ todos })}     // 写入
+    isAgentRunning={agent.isRunning}                     // Agent 状态
+  /&gt;
+);</pre>
+          </div>
+        </details>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 6 — 完整请求生命周期
+           ========================================================== -->
+      <section data-od-id="lifecycle">
+        <h2>一个完整请求的生命周期</h2>
+        <hr class="rule">
+
+        <p>从你输入「画一个二叉搜索树可视化动画」到看到结果，经历了哪些步骤？点击每一步查看详情：</p>
+
+        <ol class="step-list" id="lifecycle-steps">
+          <li class="step-item active" data-step="1">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <div class="step-title">用户在聊天框输入消息</div>
+              <div class="step-detail">
+                用户在 <code>CopilotChat</code> 组件中输入自然语言：「画一个二叉搜索树的可视化动画」。
+                这条消息通过 CopilotKit SDK 发送到 Next.js 的 API 路由 <code>/api/copilotkit</code>。
+              </div>
+            </div>
+          </li>
+          <li class="step-item" data-step="2">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <div class="step-title">API 路由转发到 LangGraph Agent</div>
+              <div class="step-detail">
+                <code>route.ts</code> 中的 <code>CopilotRuntime</code> 接收请求，
+                通过 <code>LangGraphHttpAgent</code> 将消息转发到 Python Agent（端口 8123）。
+                同时检查速率限制（如果开启）。
+              </div>
+            </div>
+          </li>
+          <li class="step-item" data-step="3">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <div class="step-title">LLM 分析意图，决定调用哪些工具</div>
+              <div class="step-detail">
+                Agent 收到消息后，将系统提示词 + 对话历史 + 可用工具列表发送给 LLM（GPT-5.2）。
+                LLM 理解用户想要可视化，根据系统提示词的强制要求，按四步流程执行：
+                Acknowledge → Plan → Build → Narrate。
+              </div>
+            </div>
+          </li>
+          <li class="step-item" data-step="4">
+            <div class="step-num">4</div>
+            <div class="step-body">
+              <div class="step-title">调用 plan_visualization 规划工具</div>
+              <div class="step-detail">
+                LLM 调用 <code>plan_visualization</code> 工具，传入三个参数：
+                <code>approach</code>（方案）、<code>technology</code>（使用的技术）、
+                <code>key_elements</code>（关键元素列表）。
+                前端用 <code>PlanCard</code> 组件渲染这个规划信息。
+              </div>
+            </div>
+          </li>
+          <li class="step-item" data-step="5">
+            <div class="step-num">5</div>
+            <div class="step-body">
+              <div class="step-title">调用 widgetRenderer 工具，生成 HTML 代码</div>
+              <div class="step-detail">
+                LLM 调用 <code>widgetRenderer</code> 工具，传入 <code>title</code>、<code>description</code>
+                和一段包含 inline CSS + JS 的 <code>html</code> 字符串。
+                HTML 中使用了 SVG 绘制树节点和连线，JavaScript 实现动画逻辑。
+              </div>
+            </div>
+          </li>
+          <li class="step-item" data-step="6">
+            <div class="step-num">6</div>
+            <div class="step-body">
+              <div class="step-title">前端 WidgetRenderer 创建沙箱 iframe</div>
+              <div class="step-detail">
+                CopilotKit 将 <code>widgetRenderer</code> 工具调用路由到前端的 <code>WidgetRenderer</code> React 组件。
+                组件创建一个 <code>sandbox="allow-scripts allow-same-origin"</code> 的 iframe，
+                注入设计系统（主题变量 + SVG 类 + 表单样式 + Bridge JS + Import Map）。
+              </div>
+            </div>
+          </li>
+          <li class="step-item" data-step="7">
+            <div class="step-num">7</div>
+            <div class="step-body">
+              <div class="step-title">HTML 内容通过 postMessage 流式推送到 iframe</div>
+              <div class="step-detail">
+                由于 LLM 是流式输出，HTML 代码是逐步到达的。
+                WidgetRenderer 通过 <code>postMessage</code> 将每个片段发送到 iframe 内部。
+                iframe 内使用 Idiomorph DOM morphing 引擎，只更新变化的部分，保证流畅不闪烁。
+              </div>
+            </div>
+          </li>
+          <li class="step-item" data-step="8">
+            <div class="step-num">8</div>
+            <div class="step-body">
+              <div class="step-title">JavaScript 执行，可视化动起来</div>
+              <div class="step-detail">
+                当 HTML 流式传输完成后，iframe 内的脚本标签按顺序执行。
+                ES module 脚本通过 import map 加载 three.js / d3 等库。
+                动画开始运行，界面呈现完整的交互式可视化。
+                iframe 通过 ResizeObserver 自动调整高度。
+              </div>
+            </div>
+          </li>
+        </ol>
+
+        <div class="diagram-container" style="margin-top: var(--sp-24);">
+          <svg viewBox="0 0 880 100" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+            <style>
+              .flow-item { font: 11px system-ui,sans-serif; fill: #3D3D3A; }
+              .flow-conn { stroke: #D97757; stroke-width: 2; fill: none; marker-end: url(#flow-arrow); }
+            </style>
+            <defs>
+              <marker id="flow-arrow" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+                <polygon points="0 0, 7 2.5, 0 5" fill="#D97757"/>
+              </marker>
+            </defs>
+            <rect x="10" y="30" width="90" height="40" rx="8" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5"/>
+            <text x="55" y="55" text-anchor="middle" class="flow-item">用户输入</text>
+            <path d="M100,50 L116,50" class="flow-conn"/>
+
+            <rect x="118" y="30" width="90" height="40" rx="8" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5"/>
+            <text x="163" y="55" text-anchor="middle" class="flow-item">API 路由</text>
+            <path d="M208,50 L224,50" class="flow-conn"/>
+
+            <rect x="226" y="30" width="90" height="40" rx="8" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5"/>
+            <text x="271" y="55" text-anchor="middle" class="flow-item">Agent</text>
+            <path d="M316,50 L332,50" class="flow-conn"/>
+
+            <rect x="334" y="30" width="90" height="40" rx="8" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5"/>
+            <text x="379" y="55" text-anchor="middle" class="flow-item">LLM 推理</text>
+            <path d="M424,50 L440,50" class="flow-conn"/>
+
+            <rect x="442" y="30" width="90" height="40" rx="8" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5"/>
+            <text x="487" y="55" text-anchor="middle" class="flow-item">调用工具</text>
+            <path d="M532,50 L548,50" class="flow-conn"/>
+
+            <rect x="550" y="30" width="90" height="40" rx="8" fill="#FFFFFF" stroke="#D97757" stroke-width="1.5"/>
+            <text x="595" y="55" text-anchor="middle" class="flow-item" fill="#993C1D">生成 HTML</text>
+            <path d="M640,50 L656,50" class="flow-conn"/>
+
+            <rect x="658" y="30" width="90" height="40" rx="8" fill="#FAECE7" stroke="#D97757" stroke-width="1.5"/>
+            <text x="703" y="55" text-anchor="middle" class="flow-item" fill="#993C1D">iframe 渲染</text>
+            <path d="M748,50 L764,50" class="flow-conn"/>
+
+            <rect x="766" y="30" width="94" height="40" rx="8" fill="#EAF3DE" stroke="#788C5D" stroke-width="1.5"/>
+            <text x="813" y="55" text-anchor="middle" class="flow-item" fill="#27500A">可视化呈现</text>
+          </svg>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 7 — 安全沙箱分层模型
+           ========================================================== -->
+      <section data-od-id="sandbox-model">
+        <h2>安全沙箱分层模型 —— 逐层解析</h2>
+        <hr class="rule">
+
+        <p>AI 生成的代码是<strong>不可信的</strong>。WidgetRenderer 通过 6 层防护构建了一个安全且功能完备的沙箱环境。每一层解决一个特定的问题：</p>
+
+        <div class="diagram-container" style="padding: var(--sp-32);">
+          <svg viewBox="0 0 820 620" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+            <style>
+              .lyr-box { fill: #FFFFFF; stroke-width: 1.5; }
+              .lyr-num { font: 700 20px system-ui,sans-serif; }
+              .lyr-title { font: 600 14px system-ui,sans-serif; fill: #141413; }
+              .lyr-desc { font: 12px system-ui,sans-serif; fill: #3D3D3A; }
+              .lyr-tech { font: 10px ui-monospace,monospace; fill: #87867F; }
+              .lyr-connect { stroke: #D1CFC5; stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+            </style>
+
+            <!-- Layer 1: HTML Sandbox Attribute -->
+            <rect x="40" y="10" width="740" height="78" rx="10" class="lyr-box" stroke="#D97757"/>
+            <text x="65" y="38" class="lyr-num" fill="#D97757">1</text>
+            <text x="95" y="38" class="lyr-title">iframe sandbox 属性 —— 第一道大门</text>
+            <text x="65" y="58" class="lyr-desc">sandbox="allow-scripts allow-same-origin" 创建一个受限环境。默认禁止所有危险操作：</text>
+            <text x="65" y="76" class="lyr-tech">默认禁止：表单提交 | 弹窗 | 顶层导航 | 插件 | 同源访问。仅开放：脚本执行 + import map 所需同源标记</text>
+
+            <line x1="410" y1="88" x2="410" y2="108" class="lyr-connect"/>
+
+            <!-- Layer 2: Content Security Policy -->
+            <rect x="40" y="110" width="740" height="78" rx="10" class="lyr-box" stroke="#185FA5"/>
+            <text x="65" y="138" class="lyr-num" fill="#185FA5">2</text>
+            <text x="95" y="138" class="lyr-title">CSP 内容安全策略 —— 白名单管控</text>
+            <text x="65" y="158" class="lyr-desc">通过 &lt;meta http-equiv="Content-Security-Policy"&gt; 限制可加载的资源来源：</text>
+            <text x="65" y="176" class="lyr-tech">script-src: cdnjs + esm.sh + jsdelivr + unpkg（白名单）| style-src: 'unsafe-inline' | img-src: data: blob:</text>
+
+            <line x1="410" y1="188" x2="410" y2="208" class="lyr-connect"/>
+
+            <!-- Layer 3: Import Map CDN -->
+            <rect x="40" y="210" width="740" height="78" rx="10" class="lyr-box" stroke="#788C5D"/>
+            <text x="65" y="238" class="lyr-num" fill="#788C5D">3</text>
+            <text x="95" y="238" class="lyr-title">Import Map —— 安全的库加载机制</text>
+            <text x="65" y="258" class="lyr-desc">所有第三方库通过 ESM import map 映射到 esm.sh CDN，不走 npm，无需打包：</text>
+            <text x="65" y="276" class="lyr-tech">"three" → esm.sh/three | "gsap" → esm.sh/gsap | "d3" → esm.sh/d3 | "chart.js" → esm.sh/chart.js</text>
+
+            <line x1="410" y1="288" x2="410" y2="308" class="lyr-connect"/>
+
+            <!-- Layer 4: DOM Morphing -->
+            <rect x="40" y="310" width="740" height="78" rx="10" class="lyr-box" stroke="#993C1D"/>
+            <text x="65" y="338" class="lyr-num" fill="#993C1D">4</text>
+            <text x="95" y="338" class="lyr-title">Idiomorph DOM Morphing —— 只更新变化的部分</text>
+            <text x="65" y="358" class="lyr-desc">流式输出时 HTML 不断更新，不用 innerHTML 整体替换，而是 diff/patch 增量更新：</text>
+            <text x="65" y="376" class="lyr-tech">new MutationObserver-like API → 对比新旧 DOM → 只修改变化的节点和属性 → 已存在节点保持原样（动画不中断）</text>
+
+            <line x1="410" y1="388" x2="410" y2="408" class="lyr-connect"/>
+
+            <!-- Layer 5: Script Execution -->
+            <rect x="40" y="410" width="740" height="78" rx="10" class="lyr-box" stroke="#854F0B"/>
+            <text x="65" y="438" class="lyr-num" fill="#854F0B">5</text>
+            <text x="95" y="438" class="lyr-title">脚本执行管控 —— 顺序执行 + ES Module 自动检测</text>
+            <text x="65" y="458" class="lyr-desc">等 HTML 流式传输完成后才执行脚本；外部脚本加载完才执行内联脚本；自动检测 ES module 语法：</text>
+            <text x="65" y="476" class="lyr-tech">去重执行（data-exec-hash）| 顺序加载外部脚本（onload 链）| import/export 语法 → 自动提升 type="module"</text>
+
+            <line x1="410" y1="488" x2="410" y2="508" class="lyr-connect"/>
+
+            <!-- Layer 6: Auto-Resize -->
+            <rect x="40" y="510" width="740" height="78" rx="10" class="lyr-box" stroke="#A32D2D"/>
+            <text x="65" y="538" class="lyr-num" fill="#A32D2D">6</text>
+            <text x="95" y="538" class="lyr-title">Auto-Resize —— 无缝高度适配</text>
+            <text x="65" y="558" class="lyr-desc">iframe 默认高度固定，但 AI 生成的内容高度不确定。通过 ResizeObserver 实时监测并报告高度：</text>
+            <text x="65" y="576" class="lyr-tech">ResizeObserver → 内容 clone 到屏幕外测量 → postMessage 报告高度 → 父页面动态设置 iframe height（max 4000px）</text>
+          </svg>
+        </div>
+
+        <div class="callout">
+          <div class="callout-title">这 6 层是如何协同工作的？</div>
+          <p style="margin:0;">
+            第 1-2 层负责<strong>安全隔离</strong>（阻止恶意代码逃逸），第 3 层负责<strong>功能赋予</strong>（让 AI 能用第三方库），
+            第 4-5 层负责<strong>流式体验</strong>（不闪烁、按序执行），第 6 层负责<strong>布局适配</strong>（高度自适应）。
+            六层互相独立，每层解决一个特定的技术挑战。
+          </p>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 7.5 — 传统 vs Agent State 对比
+           ========================================================== -->
+      <section data-od-id="state-comparison">
+        <h2>两种状态管理模式对比</h2>
+        <hr class="rule">
+
+        <p>为什么 Agent State 模式相比传统方式有根本性的优势？看下面这张对比图就清楚了：</p>
+
+        <div class="diagram-container" style="padding: var(--sp-24);">
+          <svg viewBox="0 0 840 500" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+            <style>
+              .cmp-title { font: 600 16px system-ui,sans-serif; fill: #141413; }
+              .cmp-box { fill: #FFFFFF; stroke-width: 1.5; }
+              .cmp-label { font: 12px system-ui,sans-serif; }
+              .cmp-code { font: 10px ui-monospace,monospace; }
+              .cmp-arrow { stroke-width: 2; fill: none; }
+              .cmp-x { stroke: #B04A3F; stroke-width: 2.5; fill: none; }
+              .cmp-check { stroke: #788C5D; stroke-width: 2.5; fill: none; }
+            </style>
+            <defs>
+              <marker id="cmp-a" markerWidth="6" markerHeight="4" refX="6" refY="2" orient="auto">
+                <polygon points="0 0, 6 2, 0 4" fill="#B04A3F"/>
+              </marker>
+              <marker id="cmp-b" markerWidth="6" markerHeight="4" refX="6" refY="2" orient="auto">
+                <polygon points="0 0, 6 2, 0 4" fill="#788C5D"/>
+              </marker>
+            </defs>
+
+            <!-- Left side: Traditional -->
+            <rect x="15" y="5" width="395" height="485" rx="10" fill="#FCEBEB" stroke="#B04A3F" stroke-width="1.5"/>
+            <text x="212" y="30" text-anchor="middle" class="cmp-title" fill="#B04A3F">传统模式：前后端各维护一份状态</text>
+
+            <rect x="35" y="50" width="170" height="100" rx="8" class="cmp-box" stroke="#B04A3F"/>
+            <text x="120" y="72" text-anchor="middle" class="cmp-label" fill="#B04A3F" font-weight="600">前端状态</text>
+            <text x="120" y="94" text-anchor="middle" class="cmp-code" fill="#3D3D3A">const [todos, setTodos]</text>
+            <text x="120" y="112" text-anchor="middle" class="cmp-code" fill="#3D3D3A">  = useState([])</text>
+            <text x="120" y="135" text-anchor="middle" class="cmp-label" fill="#87867F">独立管理，AI 看不到</text>
+
+            <rect x="225" y="50" width="170" height="100" rx="8" class="cmp-box" stroke="#B04A3F"/>
+            <text x="310" y="72" text-anchor="middle" class="cmp-label" fill="#B04A3F" font-weight="600">后端状态</text>
+            <text x="310" y="94" text-anchor="middle" class="cmp-code" fill="#3D3D3A">class AgentState:</text>
+            <text x="310" y="112" text-anchor="middle" class="cmp-code" fill="#3D3D3A">    todos: list[Todo]</text>
+            <text x="310" y="135" text-anchor="middle" class="cmp-label" fill="#87867F">独立管理，前端不知</text>
+
+            <text x="212" y="175" text-anchor="middle" class="cmp-label" fill="#B04A3F">需要手动编写同步代码来连接两者</text>
+
+            <!-- Sync code -->
+            <rect x="35" y="190" width="360" height="130" rx="8" class="cmp-box" stroke="#B04A3F"/>
+            <text x="215" y="212" text-anchor="middle" class="cmp-label" fill="#B04A3F" font-weight="600">需要手写的同步代码</text>
+            <text x="55" y="235" class="cmp-code" fill="#3D3D3A">// 前端 → 后端：用户操作后发 API</text>
+            <text x="55" y="255" class="cmp-code" fill="#3D3D3A">await fetch('/api/todos', { method: 'PUT', body: todos })</text>
+            <text x="55" y="275" class="cmp-code" fill="#3D3D3A">// 后端 → 前端：AI 操作后发 WebSocket</text>
+            <text x="55" y="295" class="cmp-code" fill="#3D3D3A">ws.send(JSON.stringify({ type: 'todos_updated' }))</text>
+            <text x="55" y="315" class="cmp-code" fill="#B04A3F">// 问题：重复代码、同步 bug、竞态条件</text>
+
+            <!-- Problems -->
+            <rect x="35" y="340" width="360" height="140" rx="8" fill="#FFFFFF" stroke="#B04A3F" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="55" y="365" class="cmp-label" fill="#B04A3F" font-weight="600">存在的问题：</text>
+            <text x="55" y="390" class="cmp-label" fill="#3D3D3A">两份状态可能不一致（数据重复）</text>
+            <text x="55" y="412" class="cmp-label" fill="#3D3D3A">需要写大量同步代码（样板代码多）</text>
+            <text x="55" y="434" class="cmp-label" fill="#3D3D3A">竞态条件（同时修改时的冲突）</text>
+            <text x="55" y="456" class="cmp-label" fill="#3D3D3A">AI 无法感知用户的实时操作</text>
+
+            <!-- Right side: Agent State -->
+            <rect x="430" y="5" width="395" height="485" rx="10" fill="#EAF3DE" stroke="#788C5D" stroke-width="1.5"/>
+            <text x="627" y="30" text-anchor="middle" class="cmp-title" fill="#788C5D">Agent State 模式：状态只在 Agent</text>
+
+            <rect x="450" y="50" width="355" height="120" rx="8" class="cmp-box" stroke="#788C5D"/>
+            <text x="627" y="75" text-anchor="middle" class="cmp-label" fill="#788C5D" font-weight="600">Agent State（唯一数据源）</text>
+            <text x="627" y="100" text-anchor="middle" class="cmp-code" fill="#3D3D3A">class AgentState:</text>
+            <text x="627" y="118" text-anchor="middle" class="cmp-code" fill="#3D3D3A">    todos: list[Todo]  ← 唯一真实状态</text>
+            <text x="627" y="145" text-anchor="middle" class="cmp-label" fill="#87867F">状态只存在于 Agent 后端</text>
+
+            <!-- How it works -->
+            <rect x="450" y="190" width="355" height="130" rx="8" class="cmp-box" stroke="#788C5D"/>
+            <text x="627" y="212" text-anchor="middle" class="cmp-label" fill="#788C5D" font-weight="600">CopilotKit 自动处理（零同步代码）</text>
+            <text x="470" y="240" class="cmp-code" fill="#3D3D3A">// 前端读取状态：就像读本地变量</text>
+            <text x="470" y="260" class="cmp-code" fill="#3D3D3A">const { agent } = useAgent()</text>
+            <text x="470" y="280" class="cmp-code" fill="#3D3D3A">agent.state?.todos  // 自动同步</text>
+            <text x="470" y="305" class="cmp-code" fill="#3D3D3A">// 前端写入状态：一行代码</text>
+            <text x="470" y="325" class="cmp-code" fill="#3D3D3A">agent.setState({ todos: updated })</text>
+
+            <!-- Benefits -->
+            <rect x="450" y="340" width="355" height="140" rx="8" fill="#FFFFFF" stroke="#788C5D" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="470" y="365" class="cmp-label" fill="#788C5D" font-weight="600">优势：</text>
+            <text x="470" y="392" class="cmp-label" fill="#3D3D3A">单一数据源，永远不会不一致</text>
+            <text x="470" y="414" class="cmp-label" fill="#3D3D3A">零同步代码，零样板代码</text>
+            <text x="470" y="436" class="cmp-label" fill="#3D3D3A">AI 能实时感知用户的所有操作</text>
+            <text x="470" y="458" class="cmp-label" fill="#3D3D3A">一行代码即可完成状态读写</text>
+
+            <!-- Comparison arrows -->
+            <path d="M408,30 L425,30" class="cmp-arrow" stroke="#B04A3F" marker-end="url(#cmp-a)"/>
+          </svg>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 7.6 — 工具注册全景图
+           ========================================================== -->
+      <section data-od-id="tool-registry">
+        <h2>工具注册全景图 —— 7 种 CopilotKit Hook</h2>
+        <hr class="rule">
+
+        <p>前端通过 7 种不同的 CopilotKit Hook 来注册各种能力，每种 Hook 解决不同的问题。这个图展示了完整的前端注册体系：</p>
+
+        <div class="diagram-container" style="padding: var(--sp-24);">
+          <svg viewBox="0 0 840 420" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+            <style>
+              .hook-center { fill: #FFFFFF; stroke-width: 1.5; }
+              .hook-item { fill: #FFFFFF; stroke-width: 1.5; }
+              .hook-title { font: 600 13px system-ui,sans-serif; fill: #141413; }
+              .hook-sub { font: 11px system-ui,sans-serif; fill: #87867F; }
+              .hook-code { font: 10px ui-monospace,monospace; fill: #3D3D3A; }
+              .hook-conn { stroke: #D1CFC5; stroke-width: 1.5; fill: none; }
+            </style>
+
+            <!-- Center: useGenerativeUIExamples -->
+            <rect x="290" y="160" width="260" height="80" rx="12" class="hook-center" stroke="#D97757"/>
+            <text x="420" y="190" text-anchor="middle" class="hook-title" fill="#993C1D">useGenerativeUIExamples()</text>
+            <text x="420" y="210" text-anchor="middle" class="hook-sub">所有注册的入口函数</text>
+            <text x="420" y="228" text-anchor="middle" class="hook-code">在 HomePage 中调用一次</text>
+
+            <!-- Top row: 3 hooks -->
+            <rect x="30" y="20" width="230" height="80" rx="8" class="hook-item" stroke="#D97757"/>
+            <text x="145" y="46" text-anchor="middle" class="hook-title" fill="#993C1D">useComponent</text>
+            <text x="145" y="66" text-anchor="middle" class="hook-sub">注册 AI 可调用的 UI 组件</text>
+            <text x="145" y="86" text-anchor="middle" class="hook-code">pieChart / barChart / widgetRenderer</text>
+
+            <rect x="305" y="20" width="230" height="80" rx="8" class="hook-item" stroke="#185FA5"/>
+            <text x="420" y="46" text-anchor="middle" class="hook-title" fill="#0C447C">useRenderTool</text>
+            <text x="420" y="66" text-anchor="middle" class="hook-sub">自定义工具渲染样式</text>
+            <text x="420" y="86" text-anchor="middle" class="hook-code">plan_visualization → PlanCard</text>
+
+            <rect x="580" y="20" width="230" height="80" rx="8" class="hook-item" stroke="#788C5D"/>
+            <text x="695" y="46" text-anchor="middle" class="hook-title" fill="#27500A">useDefaultRenderTool</text>
+            <text x="695" y="66" text-anchor="middle" class="hook-sub">未注册工具的默认渲染</text>
+            <text x="695" y="86" text-anchor="middle" class="hook-code">所有其他工具 → ToolReasoning</text>
+
+            <!-- Bottom row: 4 hooks -->
+            <rect x="15" y="300" width="200" height="80" rx="8" class="hook-item" stroke="#854F0B"/>
+            <text x="115" y="326" text-anchor="middle" class="hook-title" fill="#633806">useHumanInTheLoop</text>
+            <text x="115" y="346" text-anchor="middle" class="hook-sub">暂停 Agent 等待用户输入</text>
+            <text x="115" y="366" text-anchor="middle" class="hook-code">scheduleTime → MeetingPicker</text>
+
+            <rect x="230" y="300" width="200" height="80" rx="8" class="hook-item" stroke="#A32D2D"/>
+            <text x="330" y="326" text-anchor="middle" class="hook-title" fill="#791F1F">useFrontendTool</text>
+            <text x="330" y="346" text-anchor="middle" class="hook-sub">纯浏览器端工具执行</text>
+            <text x="330" y="366" text-anchor="middle" class="hook-code">toggleTheme → 切换明/暗</text>
+
+            <rect x="445" y="300" width="200" height="80" rx="8" class="hook-item" stroke="#0F6E56"/>
+            <text x="545" y="326" text-anchor="middle" class="hook-title" fill="#085041">useAgent</text>
+            <text x="545" y="346" text-anchor="middle" class="hook-sub">读写 Agent State + 运行 Agent</text>
+            <text x="545" y="366" text-anchor="middle" class="hook-code">agent.state / agent.setState()</text>
+
+            <rect x="660" y="300" width="165" height="80" rx="8" class="hook-item" stroke="#534AB7"/>
+            <text x="742" y="326" text-anchor="middle" class="hook-title" fill="#3C3489">useCopilotKit</text>
+            <text x="742" y="346" text-anchor="middle" class="hook-sub">CopilotKit 实例控制</text>
+            <text x="742" y="366" text-anchor="middle" class="hook-code">copilotkit.runAgent()</text>
+
+            <!-- Connection lines from center -->
+            <path d="M350,160 L145,102" class="hook-conn"/>
+            <path d="M400,160 L420,102" class="hook-conn"/>
+            <path d="M450,160 L695,102" class="hook-conn"/>
+            <path d="M330,240 L115,298" class="hook-conn"/>
+            <path d="M370,240 L330,298" class="hook-conn"/>
+            <path d="M430,240 L545,298" class="hook-conn"/>
+            <path d="M480,240 L742,298" class="hook-conn"/>
+          </svg>
+        </div>
+
+        <div class="grid-2" style="margin-top: var(--sp-16);">
+          <div class="card card-inset">
+            <h3 style="margin-bottom: var(--sp-4);">后端注册（Python）</h3>
+            <p class="muted" style="font-size:13px; margin:0;">
+              4 种工具类型：<code>@tool</code> 装饰的普通工具（query_data）、
+              状态管理工具（manage_todos / get_todos）、
+              A2UI 协议工具（generate_form）、
+              模板工具（save/list/apply/delete_template）
+            </p>
+          </div>
+          <div class="card card-inset">
+            <h3 style="margin-bottom: var(--sp-4);">前端注册（TypeScript）</h3>
+            <p class="muted" style="font-size:13px; margin:0;">
+              7 种 Hook 覆盖 7 种场景：组件映射、工具渲染、默认渲染、人机协同、
+              前端工具、状态管理、实例控制。每种 Hook 的用法详见项目源码
+              <code>use-generative-ui-examples.tsx</code>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 7 — 模板系统 & Demo 画廊
+           ========================================================== -->
+      <section data-od-id="templates">
+        <h2>模板系统与 Demo 画廊</h2>
+        <hr class="rule">
+
+        <div class="diagram-container" style="margin-bottom: var(--sp-24);">
+          <svg viewBox="0 0 840 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;">
+            <style>
+              .tpl-box { fill: #FFFFFF; stroke-width: 1.5; }
+              .tpl-title { font: 600 13px system-ui,sans-serif; fill: #141413; }
+              .tpl-sub { font: 11px system-ui,sans-serif; fill: #87867F; }
+              .tpl-arrow { stroke-width: 2; fill: none; }
+            </style>
+            <defs>
+              <marker id="tpl-a" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+                <polygon points="0 0, 7 2.5, 0 5" fill="#D97757"/>
+              </marker>
+            </defs>
+            <!-- User saves -->
+            <rect x="10" y="20" width="190" height="70" rx="8" class="tpl-box" stroke="#D97757"/>
+            <text x="105" y="45" text-anchor="middle" class="tpl-title" fill="#993C1D">用户保存模板</text>
+            <text x="105" y="65" text-anchor="middle" class="tpl-sub">"保存这个可视化"</text>
+            <text x="105" y="80" text-anchor="middle" class="tpl-sub" font-size="10px">→ 调用 save_template</text>
+            <path d="M200,55 L248,55" class="tpl-arrow" stroke="#D97757" marker-end="url(#tpl-a)"/>
+
+            <!-- Agent stores -->
+            <rect x="250" y="20" width="190" height="70" rx="8" class="tpl-box" stroke="#185FA5"/>
+            <text x="345" y="45" text-anchor="middle" class="tpl-title" fill="#0C447C">Agent 存储模板</text>
+            <text x="345" y="65" text-anchor="middle" class="tpl-sub">HTML + 元数据存入</text>
+            <text x="345" y="80" text-anchor="middle" class="tpl-sub" font-size="10px">Agent State 中持久化</text>
+            <path d="M440,55 L488,55" class="tpl-arrow" stroke="#185FA5" marker-end="url(#tpl-a)"/>
+
+            <!-- User applies -->
+            <rect x="490" y="20" width="190" height="70" rx="8" class="tpl-box" stroke="#788C5D"/>
+            <text x="585" y="45" text-anchor="middle" class="tpl-title" fill="#27500A">用户应用模板</text>
+            <text x="585" y="65" text-anchor="middle" class="tpl-sub">点击模板卡片</text>
+            <text x="585" y="80" text-anchor="middle" class="tpl-sub" font-size="10px">→ pending_template 到 State</text>
+            <path d="M680,55 L728,55" class="tpl-arrow" stroke="#788C5D" marker-end="url(#tpl-a)"/>
+
+            <!-- Agent renders -->
+            <rect x="640" y="105" width="190" height="70" rx="8" fill="#EAF3DE" stroke="#788C5D" stroke-width="1.5"/>
+            <text x="735" y="130" text-anchor="middle" class="tpl-title" fill="#27500A">Widget 渲染到页面</text>
+            <text x="735" y="150" text-anchor="middle" class="tpl-sub">Agent 读取模板 HTML</text>
+            <text x="735" y="165" text-anchor="middle" class="tpl-sub" font-size="10px">→ widgetRenderer 渲染</text>
+            <path d="M585,90 L585,103" class="tpl-arrow" stroke="#788C5D" marker-end="url(#tpl-a)"/>
+
+            <!-- Seed templates -->
+            <rect x="10" y="110" width="380" height="40" rx="8" fill="#F0EEE6" stroke="#E6E3D9" stroke-width="1"/>
+            <text x="200" y="135" text-anchor="middle" class="tpl-sub">3 个种子模板：Weather Card / Invoice Card / Dashboard</text>
+          </svg>
+        </div>
+
+        <div class="grid-2">
+          <div class="card card-outlined">
+            <h3 style="margin-bottom: var(--sp-8);">模板系统</h3>
+            <p class="muted" style="font-size:13px; margin-bottom: var(--sp-12);">
+              用户可以让 AI 把生成的可视化内容保存为模板，下次直接用。支持完整的 CRUD 操作。
+            </p>
+            <div class="flex-wrap" style="margin-bottom: var(--sp-8);">
+              <span class="chip">save_template</span>
+              <span class="chip">list_templates</span>
+              <span class="chip">apply_template</span>
+              <span class="chip">delete_template</span>
+            </div>
+            <p class="muted" style="font-size:12px; margin:0;">
+              内置 3 个种子模板（Weather Card / Invoice Card / Dashboard），
+              提供开箱即用的示例。用户点击模板卡片时，前端把模板 ID 设置到 Agent State，
+              Agent 的 <code>apply_template</code> 工具自动读取并应用模板。
+            </p>
+          </div>
+
+          <div class="card card-outlined">
+            <h3 style="margin-bottom: var(--sp-8);">Demo 画廊</h3>
+            <p class="muted" style="font-size:13px; margin-bottom: var(--sp-12);">
+              预配置了 10 个演示示例，分 5 个类别，每个 demo 都有预写好的提示词。
+            </p>
+            <table style="font-size:12px;">
+              <tr><th style="padding:4px 8px;">类别</th><th style="padding:4px 8px;">示例</th></tr>
+              <tr><td style="padding:4px 8px;">3D / 动画</td><td style="padding:4px 8px;">太阳系、音乐均衡器、3D 旋转</td></tr>
+              <tr><td style="padding:4px 8px;">数据可视化</td><td style="padding:4px 8px;">KPI 仪表盘</td></tr>
+              <tr><td style="padding:4px 8px;">图表演示</td><td style="padding:4px 8px;">二叉搜索树、排序比较、神经网络</td></tr>
+              <tr><td style="padding:4px 8px;">交互组件</td><td style="padding:4px 8px;">番茄钟计时器</td></tr>
+              <tr><td style="padding:4px 8px;">UI 组件</td><td style="padding:4px 8px;">天气卡片、发票卡片</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 8 — 关键技术决策
+           ========================================================== -->
+      <section data-od-id="tech-decisions">
+        <h2>关键技术决策与设计权衡</h2>
+        <hr class="rule">
+
+        <table>
+          <tr>
+            <th>决策</th>
+            <th>选择的方案</th>
+            <th>为什么？</th>
+          </tr>
+          <tr>
+            <td style="font-weight:600;">前端渲染方式</td>
+            <td>沙箱 iframe + postMessage 流式推送</td>
+            <td>安全性（CSP + sandbox 属性隔离）、灵活性（可渲染任意 HTML）、
+              流式体验（LLM 输出逐步呈现）</td>
+          </tr>
+          <tr>
+            <td>DOM 更新策略</td>
+            <td>Idiomorph DOM Morphing</td>
+            <td>流式输出时 HTML 不断变化，如果用 innerHTML 整体替换会闪烁、丢失状态。
+              Morphing 只更新变化的部分，保持动画和交互连续性</td>
+          </tr>
+          <tr>
+            <td>脚本执行方式</td>
+            <td>流式完成后按序执行，ES module 自动检测</td>
+            <td>如果流式过程中就执行脚本，可能依赖的库还未加载完成。
+              等 HTML 完整后顺序执行，外部脚本加载完再执行内联脚本</td>
+          </tr>
+          <tr>
+            <td>状态管理模式</td>
+            <td>Agent State（状态在 Agent，前端读写）</td>
+            <td>避免前后端状态重复、消除同步代码、Agent 能观察到所有用户操作、简单且可预测</td>
+          </tr>
+          <tr>
+            <td>第三方库引入</td>
+            <td>ESM Import Map（esm.sh CDN）</td>
+            <td>让 AI 生成的代码能用 bare import（如 <code>import * as THREE from "three"</code>），
+              无需打包工具，直接在浏览器中加载</td>
+          </tr>
+          <tr>
+            <td>可视化成套流程</td>
+            <td>Plan → Build → Narrate 管线</td>
+            <td>通过系统提示词强制 AI 先规划再执行，显著提升生成质量，避免低质量输出</td>
+          </tr>
+          <tr>
+            <td>内存管理</td>
+            <td>BoundedMemorySaver（200 线程上限）</td>
+            <td>生产环境中如果对话线程无限增长会 OOM，FIFO 淘汰旧线程保证稳定性</td>
+          </tr>
+          <tr>
+            <td>跨设备体验</td>
+            <td>QR 码 + 轮询 + 内存存储</td>
+            <td>桌面端展示二维码，手机扫码选择 prompt，桌面端自动执行，10 分钟自动过期</td>
+          </tr>
+        </table>
+      </section>
+
+      <!-- ==========================================================
+           SECTION 9 — 常见问题
+           ========================================================== -->
+      <section data-od-id="faq">
+        <h2>常见问题</h2>
+        <hr class="rule">
+
+        <dl class="faq">
+          <dt>为什么用 iframe 而不是直接在页面中渲染？</dt>
+          <dd>
+            AI 生成的代码是不可信的。iframe 配合 <code>sandbox</code> 属性和 CSP（内容安全策略）
+            创建了一个隔离的沙箱环境。即使 AI 生成了恶意代码，也无法访问主页面
+            的 cookie、localStorage 或 DOM。同时，<code>allow-same-origin</code>
+            是为了让 import map 能在 srcdoc iframe 中正常工作。
+          </dd>
+
+          <dt>AI 生成的 HTML 代码质量如何保证？</dt>
+          <dd>
+            通过三层保障：(1) 系统提示词中详细的质量标准（如 3D 内容必须用 Three.js
+            真实 WebGL 渲染，不能用 CSS 伪 3D）；(2) Plan → Build → Narrate 强制流程
+            让 AI 先想清楚再动手；(3) 注入的设计系统（主题变量、SVG 颜色类、表单样式）
+            让 AI 生成的代码默认就有良好的外观。
+          </dd>
+
+          <dt>流式输出时 iframe 内容会不会闪烁？</dt>
+          <dd>
+            不会。这是 WidgetRenderer 最精妙的设计之一。内容不是通过设置
+            <code>srcdoc</code> 来更新的（那会导致整个 iframe 重新加载），
+            而是通过 <code>postMessage</code> 发送 HTML 片段，iframe 内部
+            使用 Idiomorph DOM morphing 引擎对比新旧 DOM，只修改真正变化的部分。
+            未变化的节点保持原样，动画不中断，输入状态不丢失。
+          </dd>
+
+          <dt>为什么要用 import map？</dt>
+          <dd>
+            AI 生成的代码需要引用第三方库（如 Three.js 做 3D、D3 做数据可视化）。
+            如果没有 import map，AI 必须写完整的 CDN URL，而且无法使用 ES module 的
+            <code>import</code> 语法。有了 import map，AI 只需写
+            <code>import * as THREE from "three"</code>，浏览器自动从 esm.sh 加载。
+            这让 AI 生成的代码更简洁、更接近标准写法。
+          </dd>
+
+          <dt>Agent State 和传统的前端状态管理（如 Redux）有什么区别？</dt>
+          <dd>
+            传统状态管理只在前端。Agent State 的核心区别是：<strong>状态同时被前端和 AI 共享</strong>。
+            用户操作（勾选 todo）→ 前端更新 Agent State → AI 能看到变化。
+            AI 操作（批量修改 todo）→ Agent State 更新 → 前端自动重新渲染。
+            这是一个双向同步的共享状态，而不只是前端本地的状态容器。
+          </dd>
+        </dl>
+      </section>
+
+      <!-- ==========================================================
+           SECTION X — AI 如何输出正确 JSON：准备工作与完整流程
+           ========================================================== -->
+      <section data-od-id="ai-json-flow">
+        <h2>AI 如何输出正确 JSON：准备工作与完整流程</h2>
+        <hr class="rule">
+
+        <p>要让 AI 能够正确地用 JSON 格式调用"乐高积木"，整个系统在 AI 开口说话之前，就已经做了大量的准备工作。下面分三部分讲清楚：<strong>有哪些文件参与</strong>、<strong>每个文件的角色</strong>、以及<strong>完整的执行流程</strong>。</p>
+
+        <!-- ── 1. 文件角色地图 ── -->
+        <h3 style="margin-bottom: var(--sp-8);">① 参与的文件与各自的角色</h3>
+        <p class="muted" style="font-size:14px; margin-bottom: var(--sp-16);">每个文件各司其职，缺一不可：</p>
+
+        <!-- 角色表格 -->
+        <div style="overflow-x:auto; margin-bottom: var(--sp-24);">
+          <table>
+            <tr>
+              <th>角色</th>
+              <th>文件名</th>
+              <th>位置</th>
+              <th>具体作用</th>
+            </tr>
+            <tr>
+              <td><span class="badge badge-rust">行为手册</span></td>
+              <td><code>main.py</code></td>
+              <td>apps/agent/</td>
+              <td>System Prompt（系统提示词）写在这里。用自然语言告诉 AI：有哪些组件可以用、参数是什么、什么时候该用哪个、质量标准是什么。AI 每次对话前都会完整读取。</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-clay">说明书 + 积木实体</span></td>
+              <td><code>pie-chart.tsx</code></td>
+              <td>components/generative-ui/charts/</td>
+              <td><strong>同一个文件承担两个角色</strong>：上半部分 <code>PieChartProps</code>（Zod Schema）是「说明书」，被框架自动转为 AI 可读的 JSON Schema；下半部分 <code>PieChart</code> 函数是「积木实体」，参数传进来后由浏览器执行渲染。</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-clay">说明书 + 积木实体</span></td>
+              <td><code>bar-chart.tsx</code></td>
+              <td>components/generative-ui/charts/</td>
+              <td>同上，柱状图组件。<code>BarChartProps</code> 是说明书，<code>BarChart</code> 是积木实体。</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-clay">说明书 + 积木实体</span></td>
+              <td><code>widget-renderer.tsx</code></td>
+              <td>components/generative-ui/</td>
+              <td><code>WidgetRendererProps</code> 是说明书（要求 AI 传 title + description + html）；<code>WidgetRenderer</code> 函数是积木实体——这块积木特殊，它是个「沙盒容器」，AI 可以往 html 字段里填写任意 HTML 代码，突破乐高限制自由发挥。</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-clay">积木实体</span></td>
+              <td><code>meeting-time-picker.tsx</code></td>
+              <td>components/generative-ui/</td>
+              <td>会议时间选择器的积木实体。它的说明书（参数定义）写在注册登记处，而非此文件中。</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-clay">积木实体</span></td>
+              <td><code>plan-card.tsx</code></td>
+              <td>components/generative-ui/</td>
+              <td>AI 规划阶段展示卡片的积木实体。同样，参数定义写在注册登记处。</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-olive">注册登记处</span></td>
+              <td><code>use-generative-ui-examples.tsx</code></td>
+              <td>apps/app/src/hooks/</td>
+              <td>把所有积木「登记」给 AI 的中枢。调用 <code>useComponent</code> / <code>useRenderTool</code> / <code>useHumanInTheLoop</code> 等 Hook，把组件名、说明书（Zod Schema）、积木实体三者绑定，CopilotKit 框架自动将这些信息转发给 AI。</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-info">工具说明书</span></td>
+              <td><code>plan.py</code></td>
+              <td>apps/agent/src/</td>
+              <td>后端工具。函数签名 + docstring 注释就是 AI 的说明书，告诉 AI 调用 <code>plan_visualization</code> 必须传 approach、technology、key_elements 三个字段。</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-info">工具说明书</span></td>
+              <td><code>form.py</code> / <code>templates.py</code></td>
+              <td>apps/agent/src/</td>
+              <td>后端工具。同样通过函数签名 + docstring 向 AI 说明每个工具的用途和参数要求。</td>
+            </tr>
+          </table>
+        </div>
+
+        <!-- ── 2. 双角色详解：以 pie-chart.tsx 为例 ── -->
+        <h3 style="margin-bottom: var(--sp-8);">② 重点：一个文件，两种角色（以 pie-chart.tsx 为例）</h3>
+
+        <div class="diagram-container" style="padding: var(--sp-24);">
+          <p class="muted" style="font-size:11px; margin-bottom:var(--sp-16);">pie-chart.tsx 文件结构示意</p>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-24);">
+            <!-- 左：说明书 -->
+            <div style="border:2px solid var(--clay); border-radius:var(--radius-md); padding:var(--sp-16); background: #FAECE7;">
+              <div style="font-family:var(--mono); font-size:11px; color:var(--clay); font-weight:600; margin-bottom:var(--sp-8);">📋 上半部分 — 说明书（给 AI 看）</div>
+              <pre style="margin:0; font-size:12px; background:var(--white); border:none;">export const PieChartProps = z.object({
+  title: z.string()
+    .describe("Chart title"),
+  description: z.string()
+    .describe("Brief subtitle"),
+  data: z.array(z.object({
+    label: z.string(),
+    value: z.number(),
+  })),
+});</pre>
+              <p style="font-size:12px; color:var(--clay); margin: var(--sp-8) 0 0;">↑ CopilotKit 框架提取这段代码，转成 JSON Schema 发给 AI，AI 读完就知道必须传 title、description 和 data 数组</p>
+            </div>
+            <!-- 右：积木实体 -->
+            <div style="border:2px solid var(--olive); border-radius:var(--radius-md); padding:var(--sp-16); background: #EAF3DE;">
+              <div style="font-family:var(--mono); font-size:11px; color:var(--olive); font-weight:600; margin-bottom:var(--sp-8);">🧱 下半部分 — 积木实体（给浏览器执行）</div>
+              <pre style="margin:0; font-size:12px; background:var(--white); border:none;">export function PieChart({
+  title,
+  description,
+  data
+}: PieChartProps) {
+  return (
+    &lt;div&gt;
+      &lt;h3&gt;{title}&lt;/h3&gt;
+      &lt;RechartsPieChart&gt;
+        &lt;Pie data={data} /&gt;
+      &lt;/RechartsPieChart&gt;
+    &lt;/div&gt;
+  );
+}</pre>
+              <p style="font-size:12px; color:var(--olive); margin: var(--sp-8) 0 0;">↑ AI 传来的 JSON 参数，最终被框架解包后传入这个函数，浏览器执行，页面显示饼图</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 3. 乐高积木清单 ── -->
+        <h3 style="margin-bottom: var(--sp-8);">③ 所有"乐高积木"清单</h3>
+        <div class="grid-2" style="margin-bottom: var(--sp-24);">
+          <div class="card card-outlined">
+            <div class="flex-row" style="margin-bottom:var(--sp-8);">
+              <span class="badge badge-clay">普通乐高</span>
+              <strong>pieChart / barChart</strong>
+            </div>
+            <p style="font-size:13px; margin:0;">固定的图表组件。AI 只需填入数据（标题 + 数据数组），框架自动渲染成美观的饼图或柱状图。说明书定义在对应的 <code>.tsx</code> 文件中。</p>
+          </div>
+          <div class="card card-outlined" style="border-color:var(--clay);">
+            <div class="flex-row" style="margin-bottom:var(--sp-8);">
+              <span class="badge badge-clay">超级乐高</span>
+              <strong>widgetRenderer</strong>
+            </div>
+            <p style="font-size:13px; margin:0;">AI 的"自由发挥空间"。参数中的 <code>html</code> 字段允许 AI 直接编写完整的 HTML+CSS+JS，在沙盒 iframe 中运行，可以创造出任意从未定义过的 UI。</p>
+          </div>
+          <div class="card card-outlined">
+            <div class="flex-row" style="margin-bottom:var(--sp-8);">
+              <span class="badge badge-info">规划乐高</span>
+              <strong>planCard</strong>
+            </div>
+            <p style="font-size:13px; margin:0;">AI 在生成可视化前必须先"规划"，这个卡片展示规划内容（方案、技术选型、关键元素）。由 <code>plan-card.tsx</code> 渲染。</p>
+          </div>
+          <div class="card card-outlined">
+            <div class="flex-row" style="margin-bottom:var(--sp-8);">
+              <span class="badge badge-olive">人机乐高</span>
+              <strong>scheduleTime</strong>
+            </div>
+            <p style="font-size:13px; margin:0;">Human-in-the-Loop 组件。AI 调用时会暂停，弹出 <code>meeting-time-picker.tsx</code> 让用户选择会议时间，用户选完后 AI 才继续执行。</p>
+          </div>
+        </div>
+
+        <!-- ── 4. 完整流程图 ── -->
+        <h3 style="margin-bottom: var(--sp-8);">④ 完整流程：从用户说话到 UI 出现</h3>
+
+        <div class="diagram-container" style="padding: var(--sp-24);">
+          <!-- 流程步骤列表，用 HTML+CSS 代替 SVG 避免布局问题 -->
+          <div style="position:relative;">
+
+            <!-- Step 1 -->
+            <div style="display:flex; gap:var(--sp-16); margin-bottom:var(--sp-16); align-items:flex-start;">
+              <div style="flex-shrink:0; width:36px; height:36px; border-radius:50%; background:var(--clay); color:white; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;">1</div>
+              <div style="flex:1; background:var(--gray-50); border-radius:var(--radius-sm); padding:var(--sp-12); border-left:3px solid var(--clay);">
+                <div style="font-weight:600; margin-bottom:4px;">AI 在对话开始前读取 System Prompt</div>
+                <div style="font-size:13px; color:var(--gray-700);">
+                  <strong>文件：<code>apps/agent/main.py</code></strong> — system_prompt 参数<br>
+                  AI 读到："你有 widgetRenderer、pieChart、barChart 这些组件可以用；widgetRenderer 需要传 title、description、html 三个参数；每次画图前必须先调用 plan_visualization……"<br>
+                  <span style="color:var(--clay); font-size:12px;">→ 这是 AI 了解"有哪些积木、怎么用"的最核心来源，用自然语言写成。</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div style="display:flex; gap:var(--sp-16); margin-bottom:var(--sp-16); align-items:flex-start;">
+              <div style="flex-shrink:0; width:36px; height:36px; border-radius:50%; background:var(--clay); color:white; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;">2</div>
+              <div style="flex:1; background:var(--gray-50); border-radius:var(--radius-sm); padding:var(--sp-12); border-left:3px solid var(--clay);">
+                <div style="font-weight:600; margin-bottom:4px;">CopilotKit 框架提取 Zod Schema，转成 JSON Schema 发给 AI</div>
+                <div style="font-size:13px; color:var(--gray-700);">
+                  <strong>文件：<code>use-generative-ui-examples.tsx</code>（注册登记处）→ <code>pie-chart.tsx</code> / <code>bar-chart.tsx</code> / <code>widget-renderer.tsx</code>（说明书部分）</strong><br>
+                  注册登记处调用 <code>useComponent({ name: "pieChart", parameters: PieChartProps, render: PieChart })</code>，框架自动读取 <code>PieChartProps</code> 这段 Zod 代码，转换成 AI 能理解的 JSON Schema，附加到工具列表里发给 AI。<br>
+                  <span style="color:var(--clay); font-size:12px;">→ AI 现在知道：调用 pieChart 时必须传 { title: string, description: string, data: Array&lt;{label, value}&gt; }</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div style="display:flex; gap:var(--sp-16); margin-bottom:var(--sp-16); align-items:flex-start;">
+              <div style="flex-shrink:0; width:36px; height:36px; border-radius:50%; background:var(--clay); color:white; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;">3</div>
+              <div style="flex:1; background:var(--gray-50); border-radius:var(--radius-sm); padding:var(--sp-12); border-left:3px solid var(--clay);">
+                <div style="font-weight:600; margin-bottom:4px;">用户发送消息，AI 决定调用哪个组件</div>
+                <div style="font-size:13px; color:var(--gray-700);">
+                  用户说："帮我画一个展示各国 GDP 的饼图"。AI 根据 System Prompt 的规则，先输出一段确认文字，然后决定：这是图表需求，先调用 <code>plan_visualization</code> 规划，再调用 <code>pieChart</code>。
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 4 -->
+            <div style="display:flex; gap:var(--sp-16); margin-bottom:var(--sp-16); align-items:flex-start;">
+              <div style="flex-shrink:0; width:36px; height:36px; border-radius:50%; background:#185FA5; color:white; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;">4</div>
+              <div style="flex:1; background:#E6F1FB; border-radius:var(--radius-sm); padding:var(--sp-12); border-left:3px solid #185FA5;">
+                <div style="font-weight:600; margin-bottom:4px;">AI 输出 JSON 参数（调用 plan_visualization）</div>
+                <div style="font-size:13px; color:var(--gray-700);">
+                  <strong>文件：<code>apps/agent/src/plan.py</code></strong> — 后端工具<br>
+                  AI 输出：<br>
+                  <pre style="font-size:11px; margin:8px 0 0; background:var(--white);">{ "approach": "使用饼图展示各国GDP占比",
+  "technology": "recharts PieChart",
+  "key_elements": ["饼图", "图例", "数据标签"] }</pre>
+                  <span style="color:#185FA5; font-size:12px;">→ 后端执行 plan.py，返回规划文字；前端的 PlanCard 组件渲染规划卡片。</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 5 -->
+            <div style="display:flex; gap:var(--sp-16); margin-bottom:var(--sp-16); align-items:flex-start;">
+              <div style="flex-shrink:0; width:36px; height:36px; border-radius:50%; background:var(--clay); color:white; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;">5</div>
+              <div style="flex:1; background:var(--gray-50); border-radius:var(--radius-sm); padding:var(--sp-12); border-left:3px solid var(--clay);">
+                <div style="font-weight:600; margin-bottom:4px;">AI 输出 JSON 参数（调用 pieChart 积木）</div>
+                <div style="font-size:13px; color:var(--gray-700);">
+                  AI 严格按照第2步收到的 JSON Schema 格式输出：<br>
+                  <pre style="font-size:11px; margin:8px 0 0; background:var(--white);">{ "title": "各国GDP占比",
+  "description": "2024年主要经济体GDP分布",
+  "data": [
+    { "label": "美国", "value": 25.4 },
+    { "label": "中国", "value": 18.9 },
+    { "label": "欧盟", "value": 16.2 }
+  ]
+}</pre>
+                  <span style="color:var(--clay); font-size:12px;">→ AI 不会乱传字段，因为 Zod Schema 限制死了格式，传错了框架会报错。</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 6 -->
+            <div style="display:flex; gap:var(--sp-16); margin-bottom:var(--sp-16); align-items:flex-start;">
+              <div style="flex-shrink:0; width:36px; height:36px; border-radius:50%; background:var(--olive); color:white; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;">6</div>
+              <div style="flex:1; background:#EAF3DE; border-radius:var(--radius-sm); padding:var(--sp-12); border-left:3px solid var(--olive);">
+                <div style="font-weight:600; margin-bottom:4px;">CopilotKit 框架收到 JSON，去注册登记处查对应的积木</div>
+                <div style="font-size:13px; color:var(--gray-700);">
+                  <strong>文件：<code>use-generative-ui-examples.tsx</code>（注册登记处）</strong><br>
+                  框架在登记处找到 <code>name: "pieChart"</code> 对应的 <code>render: PieChart</code>，把 JSON 里的参数解包后传入 <code>PieChart</code> 函数。
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 7 -->
+            <div style="display:flex; gap:var(--sp-16); align-items:flex-start;">
+              <div style="flex-shrink:0; width:36px; height:36px; border-radius:50%; background:var(--olive); color:white; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;">7</div>
+              <div style="flex:1; background:#EAF3DE; border-radius:var(--radius-sm); padding:var(--sp-12); border-left:3px solid var(--olive);">
+                <div style="font-weight:600; margin-bottom:4px;">积木实体被执行，用户看到真实 UI</div>
+                <div style="font-size:13px; color:var(--gray-700);">
+                  <strong>文件：<code>pie-chart.tsx</code>（积木实体部分）</strong><br>
+                  <code>PieChart({ title: "各国GDP占比", description: "...", data: [...] })</code> 函数被调用，React 渲染 DOM，用户看到一个真实可交互的饼图出现在聊天界面中。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── 5. widgetRenderer 特殊说明 ── -->
+        <div class="callout" style="margin-top: var(--sp-24);">
+          <div class="callout-title">⚡ 特殊情况：widgetRenderer 的 html 字段</div>
+          <p style="margin:0;">
+            当 AI 调用 <code>widgetRenderer</code> 时，JSON 里的 <code>html</code> 字段不是普通数据，而是 <strong>AI 自己现场编写的一段完整 HTML+CSS+JS 代码</strong>。
+            这段代码被 <code>widget-renderer.tsx</code> 放进沙盒 iframe 里运行。<br><br>
+            <strong>所以在同一次对话中，可能会同时存在两种 UI：</strong><br>
+            · 通过 JSON 驱动的「预定义乐高」（如 pieChart / planCard）<br>
+            · 通过 html 字段里的代码驱动的「AI 自由创作」（由 widgetRenderer 承载）<br><br>
+            两者都用 JSON 格式传递，区别在于：前者的 JSON 里装的是<em>数据</em>，后者的 JSON 里装的是<em>代码字符串</em>。
+          </p>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- ==========================================================
+         SIDEBAR
+         ========================================================== -->
+    <aside style="position:sticky; top:56px;" data-od-id="sidebar">
+      <!-- Navigation -->
+      <div class="card card-outlined" style="padding: var(--sp-16); margin-bottom: var(--sp-16);">
+        <h3 style="font-size:13px; margin-bottom: var(--sp-8);">目录导航</h3>
+        <ul class="sidebar-nav">
+          <li><a href="#system-overview" class="nav-link">系统全景总览</a></li>
+          <li><a href="#what-is-this" class="nav-link">项目做什么</a></li>
+          <li><a href="#core-concept" class="nav-link">核心概念</a></li>
+          <li><a href="#architecture" class="nav-link">架构总览</a></li>
+          <li><a href="#four-patterns" class="nav-link">四大核心模式</a></li>
+          <li><a href="#data-flow" class="nav-link">数据流：Agent State</a></li>
+          <li><a href="#lifecycle" class="nav-link">请求生命周期</a></li>
+          <li><a href="#sandbox-model" class="nav-link">安全沙箱分层模型</a></li>
+          <li><a href="#state-comparison" class="nav-link">状态管理模式对比</a></li>
+          <li><a href="#tool-registry" class="nav-link">工具注册全景图</a></li>
+          <li><a href="#templates" class="nav-link">模板系统 & Demo</a></li>
+          <li><a href="#tech-decisions" class="nav-link">关键技术决策</a></li>
+          <li><a href="#ai-json-flow" class="nav-link">AI 输出 JSON 全流程</a></li>
+          <li><a href="#faq" class="nav-link">常见问题</a></li>
+        </ul>
+      </div>
+
+      <!-- Glossary -->
+      <div class="card card-outlined" style="padding: var(--sp-16); margin-bottom: var(--sp-16);">
+        <h3 style="font-size:13px; margin-bottom: var(--sp-12);">术语表</h3>
+
+        <div class="glossary-term">Agent / AI 代理</div>
+        <div class="glossary-def">运行在服务器上的 AI 程序，可以理解用户意图、调用工具、管理状态。本项目用 LangGraph 框架构建。</div>
+
+        <div class="glossary-term">Tool / 工具</div>
+        <div class="glossary-def">Agent 可以调用的函数。调用工具意味着执行某个操作（如生成图表、修改数据），而不仅仅是返回文字。</div>
+
+        <div class="glossary-term">State / 状态</div>
+        <div class="glossary-def">应用程序的数据快照。本项目中，todos 列表就是一个状态，它同时被前端 UI 和 AI Agent 读写。</div>
+
+        <div class="glossary-term">iframe / 内嵌框架</div>
+        <div class="glossary-def">在一个网页中嵌入另一个独立网页的 HTML 元素。本项目用它作为安全沙箱来渲染 AI 生成的代码。</div>
+
+        <div class="glossary-term">Sandbox / 沙箱</div>
+        <div class="glossary-def">隔离的安全环境。iframe 的 <code>sandbox</code> 属性限制其中的代码无法访问父页面的敏感数据。</div>
+
+        <div class="glossary-term">postMessage</div>
+        <div class="glossary-def">浏览器提供的跨窗口通信 API。本项目用它从父页面将 HTML 内容流式推送到 iframe 中。</div>
+
+        <div class="glossary-term">Import Map</div>
+        <div class="glossary-def">浏览器特性，允许用简短的 bare specifier（如 <code>"three"</code>）代替完整 URL 来导入 JS 模块。</div>
+
+        <div class="glossary-term">CSP / 内容安全策略</div>
+        <div class="glossary-def">HTTP 响应头，限制网页可以加载哪些来源的资源（脚本、样式、图片等），防止 XSS 攻击。</div>
+
+        <div class="glossary-term">DOM Morphing</div>
+        <div class="glossary-def">一种 DOM 更新策略：不是替换整个 HTML，而是对比新旧 DOM 树，只修改真正变化的部分。</div>
+
+        <div class="glossary-term">LLM / 大语言模型</div>
+        <div class="glossary-def">驱动 AI 对话和代码生成的核心引擎（本项目使用 OpenAI GPT-5.2），负责理解用户意图并生成响应。</div>
+
+        <div class="glossary-term">SSE / 服务器推送事件</div>
+        <div class="glossary-def">Server-Sent Events，一种服务器向浏览器单向推送数据的技术，用于实现 AI 回复的流式输出。</div>
+
+        <div class="glossary-term">Monorepo / 单体仓库</div>
+        <div class="glossary-def">将多个相关项目放在同一个代码仓库中管理的方式，本项目用 Turborepo 协调三个子项目。</div>
+
+        <div class="glossary-term">System Prompt / 系统提示词</div>
+        <div class="glossary-def">在对话开始前预设给 AI 的指令，定义 AI 的行为规则、工作流程和质量标准。</div>
+      </div>
+
+      <!-- Key files -->
+      <div class="card card-outlined" style="padding: var(--sp-16);">
+        <h3 style="font-size:13px; margin-bottom: var(--sp-12);">关键文件速查</h3>
+        <div style="font-size:12px; line-height: 1.6;">
+          <div style="margin-bottom: var(--sp-4);">
+            <span class="badge badge-clay" style="font-size:10px;">前端</span>
+            <code style="font-size:11px;">use-generative-ui-examples.tsx</code>
+            <div class="muted" style="font-size:11px;">所有 Generative UI 组件的注册中心</div>
+          </div>
+          <div style="margin-bottom: var(--sp-4);">
+            <span class="badge badge-clay" style="font-size:10px;">前端</span>
+            <code style="font-size:11px;">widget-renderer.tsx</code>
+            <div class="muted" style="font-size:11px;">核心：沙箱 iframe 渲染器（729行）</div>
+          </div>
+          <div style="margin-bottom: var(--sp-4);">
+            <span class="badge badge-info" style="font-size:10px;">后端</span>
+            <code style="font-size:11px;">main.py</code>
+            <div class="muted" style="font-size:11px;">Agent 入口：模型、工具、提示词定义</div>
+          </div>
+          <div style="margin-bottom: var(--sp-4);">
+            <span class="badge badge-info" style="font-size:10px;">后端</span>
+            <code style="font-size:11px;">todos.py</code>
+            <div class="muted" style="font-size:11px;">Agent State 定义 + Todo 工具</div>
+          </div>
+          <div style="margin-bottom: var(--sp-4);">
+            <span class="badge badge-default" style="font-size:10px;">API</span>
+            <code style="font-size:11px;">api/copilotkit/route.ts</code>
+            <div class="muted" style="font-size:11px;">CopilotKit 运行时路由</div>
+          </div>
+          <div>
+            <span class="badge badge-olive" style="font-size:10px;">MCP</span>
+            <code style="font-size:11px;">server.ts</code>
+            <div class="muted" style="font-size:11px;">MCP 技能与文档服务器</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ==========================================================
+     SCRIPTS
+     ========================================================== -->
+<script>
+  // --- Lifecycle step interaction ---
+  document.querySelectorAll('.step-item').forEach(item => {
+    item.addEventListener('click', function() {
+      // Toggle active state
+      const wasActive = this.classList.contains('active');
+      // Deactivate all
+      document.querySelectorAll('.step-item').forEach(s => s.classList.remove('active'));
+      // Activate clicked one (if it wasn't already active)
+      if (!wasActive) {
+        this.classList.add('active');
+      }
+    });
+  });
+
+  // --- Sidebar navigation active state ---
+  const sections = document.querySelectorAll('section[data-od-id]');
+  const navLinks = document.querySelectorAll('.nav-link');
+
+  function updateActiveNav() {
+    let currentId = '';
+    sections.forEach(section => {
+      const rect = section.getBoundingClientRect();
+      if (rect.top <= 120) {
+        currentId = section.getAttribute('data-od-id');
+      }
+    });
+    navLinks.forEach(link => {
+      link.classList.remove('active');
+      const href = link.getAttribute('href');
+      if (href && href.substring(1) === currentId) {
+        link.classList.add('active');
+      }
+    });
+  }
+
+  window.addEventListener('scroll', updateActiveNav, { passive: true });
+
+  // --- Smooth scroll for sidebar nav links ---
+  navLinks.forEach(link => {
+    link.addEventListener('click', function(e) {
+      e.preventDefault();
+      const targetId = this.getAttribute('href').substring(1);
+      const target = document.querySelector(`[data-od-id="${targetId}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+</script>
+</body>
+</html>
